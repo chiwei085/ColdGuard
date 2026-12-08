@@ -167,6 +167,35 @@ fn perform(op: Op, f: &Frame, link: &Link) {
     }
 }
 
+/// A centered text line above the bottom edge, hidden until it has text.
+fn caption_line(commands: &mut Commands, bottom: i32, size: f32, marker: impl Component) {
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                width: percent(100),
+                justify_content: JustifyContent::Center,
+                bottom: px(bottom),
+                ..default()
+            },
+            bevy::picking::Pickable::IGNORE,
+        ))
+        .with_children(|p| {
+            p.spawn((
+                Node {
+                    padding: UiRect::axes(px(16), px(9)),
+                    border_radius: BorderRadius::all(px(10)),
+                    display: Display::None,
+                    max_width: px(930),
+                    ..default()
+                },
+                BackgroundColor(PANEL),
+                label("", size, Color::WHITE),
+                marker,
+            ));
+        });
+}
+
 pub fn label(text: &str, size: f32, color: Color) -> impl Bundle + use<> {
     (
         Text::new(text),
@@ -230,43 +259,8 @@ fn build(mut commands: Commands) {
         justify_content: JustifyContent::Center,
         ..node
     };
-    for (marker, node) in [
-        (
-            true,
-            center(Node {
-                bottom: px(24),
-                ..default()
-            }),
-        ),
-        (
-            false,
-            center(Node {
-                bottom: px(80),
-                ..default()
-            }),
-        ),
-    ] {
-        commands
-            .spawn((node, bevy::picking::Pickable::IGNORE))
-            .with_children(|p| {
-                let mut line = p.spawn((
-                    Node {
-                        padding: UiRect::axes(px(16), px(9)),
-                        border_radius: BorderRadius::all(px(10)),
-                        display: Display::None,
-                        max_width: px(930),
-                        ..default()
-                    },
-                    BackgroundColor(PANEL),
-                    label("", if marker { 18.0 } else { 16.0 }, Color::WHITE),
-                ));
-                if marker {
-                    line.insert(CaptionText);
-                } else {
-                    line.insert(Outcome);
-                }
-            });
-    }
+    caption_line(&mut commands, 24, 18.0, CaptionText);
+    caption_line(&mut commands, 80, 16.0, Outcome);
     commands
         .spawn((
             center(Node {

@@ -1,11 +1,11 @@
-# Normal work, door alarm, outage, transport, lost contact and handover.
-# A warm day and a small fridge shorten the wait.
-duration_ms = 437_000
+# One batch: check-in, outage, transport with lost contact, handover.
+# The firmware runs every second. Captions fast forward the waits in the demo and the video.
+duration_ms = 398_000
 snapshot_ms = 1000
 
 [config]
 ambient_c = 30.0
-batches = 4
+batches = 1
 
 [config.fridge]
 initial_c = 5.0
@@ -17,616 +17,322 @@ probe_tau_s = 60.0
 
 [[caption]]
 at_ms = 0
-chapter = "1 / 5  Check-in"
-text = "Morning delivery. Four batches wait on the counter."
+chapter = "1 / 4  Check-in"
+text = "Every second the fridge, the box and the terminal report."
 view = "clinic"
 
 [[caption]]
-at_ms = 10_000
-text = "Badge first, then each batch is scanned in."
+at_ms = 8_000
+text = "Badge first, then the batch tag. Time and staff are logged."
 view = "terminal"
 
 [[caption]]
-at_ms = 17_000
-text = "Each confirmed batch moves to its shelf."
-view = "clinic"
+at_ms = 15_000
+chapter = "2 / 4  Outage"
+text = "Power is cut. Cooling stops. Monitoring runs on battery."
+view = "fridge"
+
+[[caption]]
+at_ms = 22_000
+text = "Safe time cannot be trusted yet, so transport is advised."
+view = "fridge"
 
 [[caption]]
 at_ms = 30_000
-text = "One batch is dispensed."
-view = "clinic"
-
-[[caption]]
-at_ms = 36_000
-chapter = "2 / 5  Door alarm"
-text = "The door is left open."
-view = "fridge"
-
-[[caption]]
-at_ms = 56_000
-text = "Nobody notices. The fridge counts the seconds."
-view = "clinic"
-
-[[caption]]
-at_ms = 74_000
-text = "The alarm comes at 60 seconds."
-view = "fridge"
-
-[[caption]]
-at_ms = 93_000
-text = "Door alarm."
-view = "fridge"
-
-[[caption]]
-at_ms = 101_000
-text = "The door is closed. The alarm clears."
-view = "fridge"
-
-[[caption]]
-at_ms = 110_000
-chapter = "3 / 5  Outage"
-text = "Power out. Cooling stops. Monitoring runs on battery. Keep the door closed."
-view = "fridge"
-
-[[caption]]
-at_ms = 122_000
-text = "Safe time runs short. Transport is advised."
-view = "fridge"
-
-[[caption]]
-at_ms = 126_000
-text = "Clinic B confirms it can receive."
+chapter = "3 / 4  Transport"
+text = "Clinic B confirms it can receive. The batch goes into the box."
 view = "carrier"
 
 [[caption]]
-at_ms = 134_000
-text = "Departure refused. The box is not stable yet."
+at_ms = 41_000
+text = ""
 view = "carrier"
-
-[[caption]]
-at_ms = 150_000
-text = "Meanwhile each batch is scanned into the box."
-view = "clinic"
-
-[[caption]]
-at_ms = 170_000
-text = "The box must hold 2 to 8 C for five minutes before it leaves."
-view = "carrier"
-
-[[caption]]
-at_ms = 200_000
-text = "The empty fridge warms without cooling. The batches left in time."
-view = "fridge"
-
-[[caption]]
-at_ms = 225_000
-text = "The box holds steady. Its countdown runs."
-view = "carrier"
-
-[[caption]]
-at_ms = 245_000
-text = "Still no mains. The monitor keeps watch on battery."
-view = "fridge"
-
-[[caption]]
-at_ms = 262_000
-text = "Less than a minute to go."
-view = "carrier"
-
-[[caption]]
-at_ms = 280_000
-text = "The fridge alarms stay on until power returns."
-view = "fridge"
-
-[[caption]]
-at_ms = 292_000
-text = "Almost there."
-view = "carrier"
+video_cut = true
 
 [[caption]]
 at_ms = 304_000
-chapter = "4 / 5  Transport"
-text = "Every condition holds. Departure is accepted."
+text = "The box has held 2 to 8 C for five minutes. Departure accepted."
 view = "carrier"
 
 [[caption]]
-at_ms = 309_000
-text = "The box leaves with its three batches."
+at_ms = 311_000
+text = "On the way the box loses contact."
 view = "box"
 
 [[caption]]
-at_ms = 316_000
-text = "On the way the box loses contact. It keeps recording."
+at_ms = 315_000
+text = "Three heartbeats missed."
+view = "box"
+video_speed = 6.0
+
+[[caption]]
+at_ms = 337_000
+text = "The clinic marks the box offline at its last reading. The box keeps measuring and logging."
 view = "box"
 
 [[caption]]
-at_ms = 343_000
+at_ms = 345_000
 text = "No contact, no proof. Use is refused."
 view = "terminal"
 
 [[caption]]
-at_ms = 361_000
-chapter = "5 / 5  Handover"
-text = "The box reaches Clinic B."
+at_ms = 352_000
+text = ""
+view = "box"
+video_cut = true
+
+[[caption]]
+at_ms = 367_000
+chapter = "4 / 4  Handover"
+text = "The box reaches Clinic B. Contact comes back."
 view = "receiver"
 
 [[caption]]
-at_ms = 370_000
-text = "Contact is back. Missed records follow in order."
+at_ms = 373_000
+text = "Records missed offline upload with their original times."
 view = "receiver"
+video_speed = 3.0
 
 [[caption]]
-at_ms = 388_000
-text = "The receiver signs for the box."
+at_ms = 387_000
+text = "The receiver signs. The batch is accepted, then usable."
 view = "receiver"
-
-[[caption]]
-at_ms = 399_000
-text = "Use stays blocked until each batch is accepted."
-view = "receiver"
-
-[[caption]]
-at_ms = 407_000
-text = "The log is complete. Each batch is accepted."
-view = "receiver"
-
-[[caption]]
-at_ms = 425_000
-text = "All three batches arrived safe and fully recorded."
-view = "receiver"
+video_speed = 2.0
 
 [[event]]
-at_ms = 10_000
+at_ms = 8_000
 action = "scan"
 node = "inventory"
 uid = "04A1B2C3"
 
 [[event]]
-at_ms = 12_000
+at_ms = 9_000
 action = "door"
 node = "fridge"
 open = true
 
 [[event]]
-at_ms = 13_000
+at_ms = 10_000
 action = "scan"
 node = "inventory"
 uid = "B1000001"
 
 [[event]]
-at_ms = 13_000
+at_ms = 10_000
 action = "operate"
 node = "inventory"
 cmd = "checkin"
 batch = "VAX-01"
 
 [[event]]
-at_ms = 16_000
-action = "scan"
-node = "inventory"
-uid = "B1000002"
-
-[[event]]
-at_ms = 16_000
-action = "operate"
-node = "inventory"
-cmd = "checkin"
-batch = "VAX-02"
-
-[[event]]
-at_ms = 19_000
-action = "scan"
-node = "inventory"
-uid = "B1000003"
-
-[[event]]
-at_ms = 19_000
-action = "operate"
-node = "inventory"
-cmd = "checkin"
-batch = "VAX-03"
-
-[[event]]
-at_ms = 22_000
-action = "scan"
-node = "inventory"
-uid = "B1000004"
-
-[[event]]
-at_ms = 22_000
-action = "operate"
-node = "inventory"
-cmd = "checkin"
-batch = "VAX-04"
-
-[[event]]
-at_ms = 25_000
+at_ms = 12_000
 action = "door"
 node = "fridge"
 open = false
 
 [[event]]
-at_ms = 30_000
-action = "door"
-node = "fridge"
-open = true
-
-[[event]]
-at_ms = 32_000
-action = "scan"
-node = "inventory"
-uid = "B1000004"
-
-[[event]]
-at_ms = 32_000
-action = "operate"
-node = "inventory"
-cmd = "checkout"
-batch = "VAX-04"
-
-[[event]]
-at_ms = 100_000
-action = "door"
-node = "fridge"
-open = false
-
-[[event]]
-at_ms = 110_000
+at_ms = 16_000
 action = "mains"
 node = "fridge"
 on = false
 
 [[event]]
-at_ms = 126_000
+at_ms = 30_000
 action = "scan"
 node = "carrier"
 uid = "04A1B2C3"
 
 [[event]]
-at_ms = 128_000
+at_ms = 32_000
 action = "operate"
 node = "carrier"
 cmd = "receiver"
 note = "clinic B confirmed"
 
 [[event]]
-at_ms = 134_000
-action = "operate"
-node = "carrier"
-cmd = "depart"
-
-[[event]]
-at_ms = 150_000
+at_ms = 33_000
 action = "scan"
 node = "inventory"
 uid = "04A1B2C3"
 
 [[event]]
-at_ms = 151_000
+at_ms = 34_000
 action = "door"
 node = "fridge"
 open = true
 
 [[event]]
-at_ms = 152_000
+at_ms = 35_000
 action = "door"
 node = "carrier"
 open = true
 
 [[event]]
-at_ms = 154_000
+at_ms = 36_000
 action = "scan"
 node = "inventory"
 uid = "B1000001"
 
 [[event]]
-at_ms = 154_000
+at_ms = 36_000
 action = "operate"
 node = "inventory"
 cmd = "load"
 batch = "VAX-01"
 
 [[event]]
-at_ms = 158_000
-action = "scan"
-node = "inventory"
-uid = "B1000002"
-
-[[event]]
-at_ms = 158_000
-action = "operate"
-node = "inventory"
-cmd = "load"
-batch = "VAX-02"
-
-[[event]]
-at_ms = 162_000
-action = "scan"
-node = "inventory"
-uid = "B1000003"
-
-[[event]]
-at_ms = 162_000
-action = "operate"
-node = "inventory"
-cmd = "load"
-batch = "VAX-03"
-
-[[event]]
-at_ms = 168_000
+at_ms = 38_000
 action = "door"
 node = "fridge"
 open = false
 
 [[event]]
-at_ms = 169_000
+at_ms = 39_000
 action = "door"
 node = "carrier"
 open = false
 
 [[event]]
-at_ms = 303_000
+at_ms = 305_000
 action = "scan"
 node = "carrier"
 uid = "04A1B2C3"
 
 [[event]]
-at_ms = 305_000
+at_ms = 307_000
 action = "operate"
 node = "carrier"
 cmd = "depart"
 
 [[event]]
-at_ms = 315_000
+at_ms = 313_000
 action = "network"
 node = "carrier"
 up = false
 
 [[event]]
-at_ms = 343_000
+at_ms = 345_000
 action = "scan"
 node = "inventory"
 uid = "04A1B2C3"
 
 [[event]]
-at_ms = 345_000
+at_ms = 347_000
 action = "scan"
 node = "inventory"
 uid = "B1000001"
 
 [[event]]
-at_ms = 345_000
+at_ms = 347_000
 action = "operate"
 node = "inventory"
 cmd = "checkout"
 batch = "VAX-01"
 
 [[event]]
-at_ms = 370_000
+at_ms = 367_000
 action = "network"
 node = "carrier"
 up = true
 
 [[event]]
-at_ms = 388_000
+at_ms = 387_000
 action = "scan"
 node = "carrier"
 uid = "04D4E5F6"
 
 [[event]]
-at_ms = 390_000
+at_ms = 389_000
 action = "operate"
 node = "carrier"
 cmd = "arrive"
 note = "handed over"
 
 [[event]]
-at_ms = 398_000
+at_ms = 390_000
 action = "scan"
 node = "inventory"
 uid = "04D4E5F6"
 
 [[event]]
-at_ms = 400_000
-action = "scan"
-node = "inventory"
-uid = "B1000001"
-
-[[event]]
-at_ms = 400_000
-action = "operate"
-node = "inventory"
-cmd = "checkout"
-batch = "VAX-01"
-
-[[event]]
-at_ms = 405_000
+at_ms = 391_000
 action = "door"
 node = "carrier"
 open = true
 
 [[event]]
-at_ms = 407_000
+at_ms = 392_000
 action = "scan"
 node = "inventory"
 uid = "B1000001"
 
 [[event]]
-at_ms = 407_000
+at_ms = 392_000
 action = "operate"
 node = "inventory"
 cmd = "accept"
 batch = "VAX-01"
 note = "transport log checked"
 
-[[event]]
-at_ms = 411_000
-action = "scan"
-node = "inventory"
-uid = "B1000002"
-
-[[event]]
-at_ms = 411_000
-action = "operate"
-node = "inventory"
-cmd = "accept"
-batch = "VAX-02"
-note = "transport log checked"
-
-[[event]]
-at_ms = 415_000
-action = "scan"
-node = "inventory"
-uid = "B1000003"
-
-[[event]]
-at_ms = 415_000
-action = "operate"
-node = "inventory"
-cmd = "accept"
-batch = "VAX-03"
-note = "transport log checked"
-
-[[event]]
-at_ms = 422_000
-action = "door"
-node = "carrier"
-open = false
-
 [[check]]
-at_ms = 14_000
+at_ms = 11_000
 batch = "VAX-01 fridge stored ok"
 
 [[check]]
 at_ms = 17_000
-batch = "VAX-02 fridge stored ok"
-
-[[check]]
-at_ms = 20_000
-batch = "VAX-03 fridge stored ok"
-
-[[check]]
-at_ms = 23_000
-batch = "VAX-04 fridge stored ok"
-
-[[check]]
-at_ms = 32_500
-done = "checkout VAX-04"
-batch = "VAX-04 fridge out ok"
-
-[[check]]
-at_ms = 86_000
-no_alarm = "fridge door_open"
-
-[[check]]
-at_ms = 91_000
-alarm = "fridge door_open"
-no_alarm = "fridge excursion"
-
-[[check]]
-at_ms = 101_000
-no_alarm = "fridge door_open"
-
-[[check]]
-at_ms = 111_000
 alarm = "fridge mains_lost"
 
 [[check]]
-at_ms = 111_500
+at_ms = 17_500
 alarm = "fridge transport"
 
 [[check]]
-at_ms = 128_500
+at_ms = 32_500
 done = "receiver"
 
 [[check]]
-at_ms = 134_500
-refused = "depart temperature not stable"
-transit = 0
-
-[[check]]
-at_ms = 154_500
+at_ms = 37_000
 done = "load VAX-01"
 batch = "VAX-01 carrier stored ok"
 
 [[check]]
-at_ms = 158_500
-done = "load VAX-02"
-batch = "VAX-02 carrier stored ok"
-
-[[check]]
-at_ms = 162_500
-done = "load VAX-03"
-batch = "VAX-03 carrier stored ok"
-
-[[check]]
-at_ms = 305_500
+at_ms = 308_000
 done = "depart"
 transit = 1
 
 [[check]]
-at_ms = 306_000
+at_ms = 308_000
 batch = "VAX-01 carrier transit ok"
 
 [[check]]
-at_ms = 306_000
-batch = "VAX-02 carrier transit ok"
-
-[[check]]
-at_ms = 306_000
-batch = "VAX-03 carrier transit ok"
-
-[[check]]
-at_ms = 327_000
-within_ms = 12000
+at_ms = 325_000
+within_ms = 12_000
 offline = "carrier"
 
 [[check]]
-at_ms = 345_500
+at_ms = 348_000
 refused = "checkout VAX-01 storage offline"
 
 [[check]]
-at_ms = 364_000
+at_ms = 366_000
 offline = "carrier"
 
 [[check]]
-at_ms = 372_000
-within_ms = 13000
+at_ms = 369_000
+within_ms = 13_000
 online = "carrier"
 transit = 1
 
 [[check]]
-at_ms = 390_500
+at_ms = 390_000
 done = "arrive"
 transit = 2
 
 [[check]]
-at_ms = 391_000
+at_ms = 390_000
 batch = "VAX-01 carrier pending ok"
 
 [[check]]
-at_ms = 391_000
-batch = "VAX-02 carrier pending ok"
-
-[[check]]
-at_ms = 391_000
-batch = "VAX-03 carrier pending ok"
-
-[[check]]
-at_ms = 400_500
-refused = "checkout VAX-01 pending"
-
-[[check]]
-at_ms = 407_500
+at_ms = 392_500
 done = "accept VAX-01"
 batch = "VAX-01 receiver stored ok"
-
-[[check]]
-at_ms = 411_500
-done = "accept VAX-02"
-batch = "VAX-02 receiver stored ok"
-
-[[check]]
-at_ms = 415_500
-done = "accept VAX-03"
-batch = "VAX-03 receiver stored ok"

@@ -31,10 +31,10 @@ pub struct Caption {
     /// Act shown in the corner. Carries over to later captions.
     #[serde(default)]
     pub chapter: String,
-    /// Playback speed in a recorded video until the next caption.
+    /// Playback speed in the demo and the video until the next caption.
     #[serde(default = "normal_speed")]
     pub video_speed: f64,
-    /// Leave this caption's span out of a recorded video.
+    /// Leave this caption's span out of the video. The demo runs it as fast as it can.
     #[serde(default)]
     pub video_cut: bool,
 }

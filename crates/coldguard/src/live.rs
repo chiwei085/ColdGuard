@@ -13,6 +13,8 @@ use std::{
 
 const FRAME: Duration = Duration::from_millis(33);
 const MAX_SPEED: f64 = 600.0;
+/// Fastest pace that keeps MQTT timing faithful, as in the F cases.
+pub(crate) const NETWORK_SPEED: f64 = 12.5;
 const MAX_LINE: u64 = 4096;
 
 /// Serve until stop returns true. Physics only without a toolchain.
@@ -75,7 +77,13 @@ pub fn serve(
         owed_ms = if sim.paused {
             0.0
         } else {
-            owed_ms + elapsed.as_secs_f64() * 1000.0 * speed
+            let limit = if lab.is_some() {
+                NETWORK_SPEED
+            } else {
+                MAX_SPEED
+            };
+            let rate = (speed * pace(&sim)).min(limit);
+            owed_ms + elapsed.as_secs_f64() * 1000.0 * rate
         };
         while owed_ms >= STEP_MS as f64 {
             match &mut lab {
@@ -102,6 +110,15 @@ pub fn serve(
         sleep(FRAME.saturating_sub(now.elapsed()));
     }
     Ok(())
+}
+
+/// Caption pacing, so waits pass quickly as in the video.
+fn pace(sim: &Simulation) -> f64 {
+    match sim.caption() {
+        Some(c) if c.video_cut => MAX_SPEED,
+        Some(c) => c.video_speed,
+        None => 1.0,
+    }
 }
 
 fn read_controls(stream: TcpStream, tx: Sender<Control>) {

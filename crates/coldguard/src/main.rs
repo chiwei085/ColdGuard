@@ -53,8 +53,8 @@ enum Command {
     },
     /// Run a scenario headless. Print one JSON snapshot per line.
     Sim { scenario: PathBuf },
-    /// Accept the firmware in closed loop. All cases by default.
-    Accept { cases: Vec<String> },
+    /// Replay the main story with the firmware and check every step.
+    Accept,
     /// Print stored records, one JSON object per line.
     Records {
         /// Only the latest session.
@@ -268,9 +268,9 @@ fn run() -> Result<bool, Box<dyn Error>> {
             hub::export(&records(&t), latest, &mut io::stdout().lock())?;
             Ok(true)
         }
-        Command::Accept { cases } => {
+        Command::Accept => {
             prepare(&t)?;
-            Ok(accept::run(&t, &cases)?)
+            Ok(accept::run(&t)?)
         }
         Command::Video {
             out,

@@ -39,7 +39,6 @@ struct Shared {
     fleet: Fleet,
     heartbeats: [Option<u64>; 3],
     telemetry: [u64; 3],
-    counts: [(u64, u64); 3],
 }
 
 impl Shared {
@@ -64,8 +63,6 @@ pub struct Hub {
     shared: Arc<Mutex<Shared>>,
     time_ms: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
-    /// Emulates a host that cannot store records.
-    pub reject: Arc<AtomicBool>,
     session: u32,
     seq: u32,
 }
@@ -168,12 +165,10 @@ impl Hub {
             shared: Arc::default(),
             time_ms: Arc::default(),
             stop: Arc::default(),
-            reject: Arc::default(),
             session,
             seq: 0,
         };
         let (shared, time, stop) = (hub.shared.clone(), hub.time_ms.clone(), hub.stop.clone());
-        let reject = hub.reject.clone();
         spawn(move || {
             for event in connection.iter() {
                 if stop.load(Ordering::Relaxed) {
@@ -186,8 +181,6 @@ impl Hub {
                             let _ = client.try_subscribe(topic, QoS::AtLeastOnce);
                         }
                     }
-                    Ok(Event::Incoming(Packet::Publish(p)))
-                        if reject.load(Ordering::Relaxed) && p.topic.ends_with("/event") => {}
                     Ok(Event::Incoming(Packet::Publish(p))) => {
                         let now = time.load(Ordering::Relaxed);
                         if let Err(e) =
@@ -223,11 +216,6 @@ impl Hub {
     /// Last reported transit state of the carrier.
     pub fn transit(&self) -> u64 {
         self.shared.lock().unwrap().fleet.carrier.transit
-    }
-
-    /// Telemetry and heartbeat messages received from a node.
-    pub fn counts(&self, id: NodeId) -> (u64, u64) {
-        self.shared.lock().unwrap().counts[id as usize]
     }
 
     pub fn command(&mut self, action: &Action) -> Result {
@@ -273,12 +261,10 @@ fn receive(
         "heartbeat" => {
             let mut s = shared.lock().unwrap();
             s.heartbeats[id as usize] = Some(now);
-            s.counts[id as usize].1 += 1;
         }
         "telemetry" if e.r#type == "telemetry" => {
             let body: Value = serde_json::from_str(&e.body).map_err(|e| e.to_string())?;
             let mut s = shared.lock().unwrap();
-            s.counts[id as usize].0 += 1;
             s.telemetry[id as usize] = now;
             telemetry(&mut s.fleet, id, e.boot_id, &body);
         }

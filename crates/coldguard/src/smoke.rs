@@ -6,6 +6,7 @@ use crate::{
 };
 use serde_json::Value;
 use std::{
+    ffi::OsStr,
     fs,
     io::Read,
     net::{Ipv4Addr, TcpListener, TcpStream},
@@ -43,15 +44,19 @@ pub fn free_port() -> Result<u16> {
 }
 
 fn broker(t: &Toolchain) -> Result<(KillOnDrop, u16)> {
-    let program = t.which("mosquitto").ok_or("mosquitto not found")?;
     let port = free_port()?;
-    let mut command = t.command(&program);
-    command.args(["-p", &port.to_string()]);
-    Ok((run_broker(command, port)?, port))
+    Ok((run_broker(t, ["-p", &port.to_string()], port)?, port))
 }
 
-/// Start a broker already set to listen on port and wait for it.
-pub fn run_broker(mut command: Command, port: u16) -> Result<KillOnDrop> {
+/// Start mosquitto with args that make it listen on port and wait for it.
+pub fn run_broker<S: AsRef<OsStr>>(
+    t: &Toolchain,
+    args: impl IntoIterator<Item = S>,
+    port: u16,
+) -> Result<KillOnDrop> {
+    let program = t.which("mosquitto").ok_or("mosquitto not found")?;
+    let mut command = t.plain(program);
+    command.args(args);
     // Another broker on the port would pass the readiness check below.
     if TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_ok() {
         return Err(format!("port {port} is already in use by another broker"));
@@ -267,8 +272,7 @@ pub fn boot(t: &Toolchain) -> Boot {
 
 /// Check that time stops without grants and follows one grant.
 fn lockstep(port: u16) -> Result<(Clock, String)> {
-    let (mut clock, start) =
-        Clock::claim(port, Duration::from_secs(10)).map_err(|e| e.to_string())?;
+    let (mut clock, start) = Clock::claim(port).map_err(|e| e.to_string())?;
     sleep(Duration::from_millis(300));
     let now = clock.advance(QUANTUM_NS).map_err(|e| e.to_string())?;
     let moved = now.saturating_sub(start);

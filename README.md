@@ -11,7 +11,7 @@
 |---|---|
 | 開發與執行環境 | Linux x86_64：Ubuntu 22.04、24.04、26.04，Debian 12、13（CI 逐一驗證）；WSL2 上 viewer 以 Windows 程式執行並使用 GPU |
 | 韌體 | ESP-IDF、C、FreeRTOS |
-| 目標晶片 | ESP32-S3（效能不足時改用 ESP32-C3） |
+| 目標晶片 | ESP32-S3 |
 | 晶片模擬 | [esp-emu](https://github.com/espressif/esp-emulator) 1.2.0 |
 | 物理模擬與協調 | Rust |
 | 3D 呈現 | Rust、Bevy |
@@ -42,14 +42,13 @@ docker run --rm -v "$PWD/../coldguard-ci:/work" -w /work debian:12 scripts/ci
 
 ```sh
 cargo run -- demo                      # 3D 診所與三個韌體節點（加 --no-firmware 只跑物理）；點擊門、箱蓋、員工證（或按 1、2、3），點批次盒直接操作該批次，點終端螢幕或按 Tab 看全部庫存與記錄；4 切換 relay，5–8 注入故障，V 換視角，右鍵拖曳與滾輪控制鏡頭
-cargo run -- demo scenarios/story.toml # 有字幕與運鏡的主線重播；分支為 excursion、failures、refusals
-cargo run -- video film.mp4 scenarios/film.toml scenarios/film-excursion.toml # 約 2 分半的展示片：各劇本先以 1× 跑韌體並檢查，再離線逐幀渲染 1080p60；加 --reuse 只重新渲染
+cargo run -- demo scenarios/story.toml # 約 2 分鐘的主線重播：入庫、斷電、轉運失聯、交接，等待段依字幕快轉
+cargo run -- video film.mp4 scenarios/story.toml # 約 1 分半的展示片：先以 12.5× 跑韌體並檢查，再離線逐幀渲染 1080p60；加 --reuse 只重新渲染
 cargo run -- field                     # 實體節點：broker 開在區網 1883，其他電腦以瀏覽器開 http://<主機 IP>:8080/ 監看
 cargo run -- records --latest          # 匯出主機 SQLite 記錄（JSON lines）
-cargo run -- accept                    # S、B4、F、D2 驗收，可指定項目，例如 accept F1 F2（S4 需 10 分鐘）
+cargo run -- accept                    # D2：三節點韌體跑主線劇本，約 50 秒
 cargo run -- sim scenarios/outage.toml # headless 執行劇本，每行輸出一筆 JSON 快照
-cargo test -p sim-core                 # B1、B2 驗收
-cargo test                             # B3 虛擬裝置與主機端測試
+cargo test                             # B1–B3 與主機端測試
 ```
 
 場景模型由 Blender 4.0 產生，修改 `crates/viewer/blender/clinic.py` 後重建 `clinic.glb`：

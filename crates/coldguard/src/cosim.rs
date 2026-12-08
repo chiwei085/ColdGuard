@@ -62,7 +62,7 @@ pub enum Event {
 
 impl Cosim {
     /// Claim the clock and every board device. The chip stops until a grant.
-    pub fn attach(port: u16, deadline: Duration) -> Result<Self> {
+    pub fn attach(port: u16) -> Result<Self> {
         let gpio = [
             uint(1, 1 << PIN_DOOR | 1 << PIN_MAINS),
             uint(2, 1 << PIN_RELAY | 1 << PIN_BUZZER),
@@ -72,7 +72,6 @@ impl Cosim {
         let uart = [uint(1, PIN_RFID_TX), uint(2, PIN_RFID_RX)].concat();
         let mut cosim = Self::register(
             port,
-            deadline,
             &[
                 (CLAIM_TIME, vec![]),
                 (CLAIM_GPIO, gpio),
@@ -87,8 +86,8 @@ impl Cosim {
         Ok(cosim)
     }
 
-    fn register(port: u16, deadline: Duration, claims: &[(u64, Vec<u8>)]) -> Result<Self> {
-        let end = Instant::now() + deadline;
+    fn register(port: u16, claims: &[(u64, Vec<u8>)]) -> Result<Self> {
+        let end = Instant::now() + TIMEOUT;
         let stream = loop {
             match TcpStream::connect((Ipv4Addr::LOCALHOST, port)) {
                 Ok(s) => break s,
@@ -229,8 +228,8 @@ pub struct Clock(Cosim);
 
 impl Clock {
     /// Return the stopped time in nanoseconds.
-    pub fn claim(port: u16, deadline: Duration) -> Result<(Self, u64)> {
-        let mut clock = Clock(Cosim::register(port, deadline, &[(CLAIM_TIME, vec![])])?);
+    pub fn claim(port: u16) -> Result<(Self, u64)> {
+        let mut clock = Clock(Cosim::register(port, &[(CLAIM_TIME, vec![])])?);
         let now = clock.0.wait()?;
         Ok((clock, now))
     }

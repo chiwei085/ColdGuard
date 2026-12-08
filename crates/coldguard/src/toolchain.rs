@@ -187,7 +187,6 @@ impl Toolchain {
     }
 }
 
-/// PATH of the calling shell.
 /// The WSL version, or none outside WSL.
 pub fn wsl() -> Option<u8> {
     wsl_version(&fs::read_to_string("/proc/sys/kernel/osrelease").ok()?)
@@ -213,6 +212,7 @@ pub fn windows_viewer() -> bool {
     wsl() == Some(2) && wsl_interop()
 }
 
+/// PATH of the calling shell.
 pub fn user_path() -> impl Iterator<Item = PathBuf> {
     let path = env::var_os("PATH").unwrap_or_default();
     env::split_paths(&path).collect::<Vec<_>>().into_iter()

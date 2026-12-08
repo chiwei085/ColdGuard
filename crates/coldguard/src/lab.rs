@@ -40,11 +40,8 @@ pub fn exchange(boards: &mut [Board], sim: &mut Simulation) -> Result {
 
 impl Lab {
     pub fn start(t: &Toolchain, port: Option<u16>, db: &Path) -> Result<Self> {
-        let program = t.which("mosquitto").ok_or("mosquitto not found")?;
         let port = port.map_or_else(free_port, Ok)?;
-        let mut command = t.plain(program);
-        command.args(["-p", &port.to_string()]);
-        let broker = run_broker(command, port)?;
+        let broker = run_broker(t, ["-p", &port.to_string()], port)?;
         let hub = Hub::start(port, db)?;
         let mut lab = Self {
             boards: vec![],

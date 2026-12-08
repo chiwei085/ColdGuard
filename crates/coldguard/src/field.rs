@@ -16,16 +16,13 @@ const TICK: Duration = Duration::from_millis(50);
 const MAX_HEADER: u64 = 8192;
 
 pub fn serve(t: &Toolchain, mqtt: u16, http: u16) -> Result<(), Box<dyn Error>> {
-    let program = t.which("mosquitto").ok_or("mosquitto not found")?;
     // Mosquitto 2 stays on loopback unless a listener is configured.
     let conf = t.tools().join("field-mosquitto.conf");
     fs::write(
         &conf,
         format!("listener {mqtt} 0.0.0.0\nallow_anonymous true\n"),
     )?;
-    let mut command = t.plain(program);
-    command.arg("-c").arg(&conf);
-    let _broker = run_broker(command, mqtt)?;
+    let _broker = run_broker(t, ["-c".as_ref(), conf.as_os_str()], mqtt)?;
     let hub = Hub::start(mqtt, &crate::records(t))?;
     let web = TcpListener::bind((Ipv4Addr::UNSPECIFIED, http))
         .map_err(|e| format!("port {http}: {e}"))?;

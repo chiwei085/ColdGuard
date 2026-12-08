@@ -7,7 +7,7 @@ use crate::{
     toolchain::Toolchain,
 };
 use sim_core::{Node, NodeId};
-use std::{fs, path::PathBuf, time::Duration};
+use std::fs;
 
 type Result<T = ()> = std::result::Result<T, String>;
 
@@ -28,12 +28,6 @@ pub struct Board {
     scans: u64,
     /// Undriven outputs read high. A board pulls them low.
     driven: [Option<bool>; 2],
-    /// World time, pin and level of each output change.
-    pub trace: Vec<(u64, u64, bool)>,
-    /// Chip time at the last stop.
-    pub stopped_ns: u64,
-    control: u16,
-    image: PathBuf,
 }
 
 impl Board {
@@ -50,7 +44,7 @@ impl Board {
         flash[CFG_OFFSET..CFG_OFFSET + CFG_SIZE].fill(0xff);
         flash[CFG_OFFSET..CFG_OFFSET + text.len()].copy_from_slice(text.as_bytes());
         // Ports are unique, so concurrent labs do not share images.
-        let (port, control) = (free_port()?, free_port()?);
+        let port = free_port()?;
         let image = t.tools().join(format!("unit-{port}.bin"));
         fs::write(&image, flash).map_err(|e| e.to_string())?;
 
@@ -59,11 +53,9 @@ impl Board {
             .args(["--chip", "esp32s3", "--net", NET, "--firmware"])
             .arg(&image)
             .arg("--cosim-tcp")
-            .arg(format!("127.0.0.1:{port}"))
-            .arg("--control-tcp")
-            .arg(format!("127.0.0.1:{control}"));
+            .arg(format!("127.0.0.1:{port}"));
         let emulator = Emulator::spawn(command)?;
-        let mut cosim = Cosim::attach(port, Duration::from_secs(10)).map_err(|e| e.to_string())?;
+        let mut cosim = Cosim::attach(port).map_err(|e| e.to_string())?;
         // The emulator keeps its flash in memory.
         let _ = fs::remove_file(&image);
         // The chip ran freely until it was claimed. Power cycle it so that
@@ -80,10 +72,6 @@ impl Board {
             powered: true,
             scans: 0,
             driven: [None; 2],
-            trace: vec![],
-            stopped_ns: 0,
-            control,
-            image,
         })
     }
 
@@ -127,10 +115,7 @@ impl Board {
     pub fn finish(&mut self, node: &Node, now_ms: u64) -> Result {
         loop {
             match self.cosim.event().map_err(|e| self.lost(e))? {
-                Event::Waiting(ns) => {
-                    self.stopped_ns = ns;
-                    return Ok(());
-                }
+                Event::Waiting(_) => return Ok(()),
                 Event::Reset => self.driven = [None; 2],
                 Event::Level { pin, level } => {
                     let index = match pin {
@@ -141,7 +126,6 @@ impl Board {
                     let driven = &mut self.driven[index];
                     if *driven != Some(level) && (driven.is_some() || !level) {
                         *driven = Some(level);
-                        self.trace.push((now_ms, pin, level));
                     }
                 }
                 Event::Bus {
@@ -166,32 +150,6 @@ impl Board {
                 }
             }
         }
-    }
-
-    /// Flash log as stored by the firmware.
-    pub fn log(&self) -> Result<Vec<u8>> {
-        use std::io::{BufRead, BufReader, Write};
-        let out = self.image.with_extension("log");
-        let mut s =
-            std::net::TcpStream::connect(("127.0.0.1", self.control)).map_err(|e| e.to_string())?;
-        s.set_read_timeout(Some(Duration::from_secs(10)))
-            .and_then(|()| writeln!(s, "read-region {LOG_OFFSET} {LOG_SIZE} {}", out.display()))
-            .map_err(|e| e.to_string())?;
-        let mut reply = String::new();
-        BufReader::new(s)
-            .read_line(&mut reply)
-            .map_err(|e| e.to_string())?;
-        let data = fs::read(&out).map_err(|e| format!("{}: {e}", reply.trim()));
-        let _ = fs::remove_file(out);
-        data
-    }
-
-    /// Reset as a brown-out would. Flash survives.
-    pub fn reset(&self) -> Result {
-        use std::io::Write;
-        std::net::TcpStream::connect(("127.0.0.1", self.control))
-            .and_then(|mut s| writeln!(s, "reset"))
-            .map_err(|e| e.to_string())
     }
 
     fn lost(&self, e: std::io::Error) -> String {

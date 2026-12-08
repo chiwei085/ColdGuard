@@ -20,7 +20,7 @@ min_uv = "0.8.4"
 version = "v6.1.1"
 url = "https://github.com/espressif/esp-idf.git"
 commit = "051e4c4eb20346e043cdd47bc388fde75ff8af63"
-targets = ["esp32s3", "esp32c3"]
+targets = ["esp32s3"]
 
 [esp_emu]
 version = "1.2.0"
