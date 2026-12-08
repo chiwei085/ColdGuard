@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ColdGuard</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #f4f5f7; color: #1d1f23; }
+  h1 { margin: 0 0 16px; font-size: 22px; }
+  .node { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px #0002; }
+  .node.offline { background: #e6e7ea; }
+  .head { display: flex; gap: 12px; align-items: baseline; }
+  .name { font-size: 18px; font-weight: 600; }
+  .link { font-size: 14px; }
+  .offline .link { color: #b3261e; font-weight: 600; }
+  .row { display: flex; gap: 32px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+  .temp { font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .temp.alarm { color: #b3261e; }
+  .temp.stale { color: #888; }
+  .fact { font-size: 15px; }
+  .fact b { display: block; font-size: 20px; }
+  .alarms span { display: inline-block; margin: 0 8px 8px 0; padding: 6px 12px; border-radius: 6px; background: #b3261e; color: #fff; font-weight: 600; }
+  .alarms .ok { background: #1e7b34; }
+  svg { width: 100%; height: 160px; background: #fafafa; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; font-size: 14px; }
+  td, th { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+  td.body { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>ColdGuard 遠端監看</h1>
+<div id="nodes"></div>
+<h2>已確認記錄</h2>
+<table><thead><tr><th>節點時間</th><th>節點</th><th>類型</th><th>內容</th></tr></thead><tbody id="events"></tbody></table>
+<script>
+// Display only. Every judgment comes from the firmware.
+const NAMES = { fridge: "冰箱", carrier: "冷藏箱", inventory: "庫存終端" };
+const ALARMS = {
+  door_open: "門未關", excursion: "溫度越界", freeze: "凍結風險", sensor: "感測故障",
+  cooling: "冷卻失效", mains_lost: "市電中斷", battery_low: "電量低", battery_critical: "電量危急",
+  transport: "建議轉運", log_full: "記錄將滿",
+};
+const HISTORY = 300;
+const history = { fridge: [], carrier: [], inventory: [] };
+const seen = new Set();
+
+function clock(ms) {
+  const s = Math.floor(ms / 1000);
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, "0")).join(":");
+}
+
+function chart(points) {
+  const valid = points.filter(p => p !== null);
+  if (!valid.length) return "";
+  const lo = Math.min(0, ...valid) - 1, hi = Math.max(10, ...valid) + 1;
+  const y = v => (160 * (hi - v) / (hi - lo)).toFixed(1);
+  const x = i => (1000 * i / (HISTORY - 1)).toFixed(1);
+  const band = `<rect x="0" y="${y(8)}" width="1000" height="${y(2) - y(8)}" fill="#1e7b3418"/>`;
+  let path = "", pen = "M";
+  points.forEach((v, i) => {
+    if (v === null) { pen = "M"; return; }
+    path += `${pen}${x(i + HISTORY - points.length)},${y(v)} `;
+    pen = "L";
+  });
+  return `<svg viewBox="0 0 1000 160" preserveAspectRatio="none">${band}
+    <path d="${path}" fill="none" stroke="#1a5fb4" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function card(id, r) {
+  const hist = history[id];
+  hist.push(r.online ? r.temp_c : null);
+  if (hist.length > HISTORY) hist.shift();
+  const age = Math.round(r.age_ms / 1000);
+  const link = r.online ? "連線中" : `離線，最後更新 ${age} 秒前，以下為最後已知值`;
+  const temp = r.temp_c === null ? "--" : r.temp_c.toFixed(2) + " °C";
+  const tempClass = !r.online ? "stale" : r.alarms.length ? "alarm" : "";
+  const alarms = r.alarms.length
+    ? r.alarms.map(a => `<span>${ALARMS[a] || a}</span>`).join("")
+    : `<span class="ok">正常</span>`;
+  const safe = r.safe_s === null ? "未知" : `${Math.floor(r.safe_s / 60)} 分`;
+  return `<div class="node ${r.online ? "" : "offline"}">
+    <div class="head"><span class="name">${NAMES[id]}</span><span class="link">${link}</span></div>
+    <div class="row">
+      <span class="temp ${tempClass}">${temp}</span>
+      <span class="fact">冷卻輸出<b>${r.relay ? "開" : "關"}</b></span>
+      <span class="fact">開門<b>${r.door_s} 秒</b></span>
+      <span class="fact">安全時間<b>${safe}</b></span>
+      <span class="fact">待主機確認<b>${r.backlog} 筆</b></span>
+      <span class="fact">開機序號<b>${r.boot_id}</b></span>
+    </div>
+    <div class="alarms">${alarms}</div>
+    ${chart(hist)}
+  </div>`;
+}
+
+function cell(text) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  return td;
+}
+
+async function poll() {
+  try {
+    const fleet = await (await fetch("/fleet")).json();
+    let html = "";
+    for (const id of Object.keys(NAMES)) {
+      const r = fleet[id];
+      if (r.online || r.boot_id) seen.add(id);
+      if (seen.has(id)) html += card(id, r);
+    }
+    document.getElementById("nodes").innerHTML = html || "<p>等待節點連線</p>";
+    const rows = fleet.events.slice().reverse().slice(0, 30).map(e => {
+      const tr = document.createElement("tr");
+      const body = cell(e.body);
+      body.className = "body";
+      tr.append(cell(clock(e.time_ms)), cell(NAMES[e.node] || e.node), cell(e.kind), body);
+      return tr;
+    });
+    document.getElementById("events").replaceChildren(...rows);
+  } catch (e) {
+    document.getElementById("nodes").innerHTML = "<p>主機無回應</p>";
+  }
+  setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body>
+</html>

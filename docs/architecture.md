@@ -65,7 +65,7 @@
 - 使用 queue、mutex、event group、software timer 與 watchdog。
 - 網路中斷時，本地警報與記錄持續運作。
 
-- 節點名稱與 broker 埠寫在 `cfg` 分割區，所有節點使用同一份韌體；埠為 0 時離線執行。
+- 節點名稱與 broker 埠寫在 `cfg` 分割區，所有節點使用同一份韌體；埠為 0 時離線執行。實體節點另寫 broker 主機、Wi-Fi SSID 與密碼（`fridge 1883 10.42.0.1 <ssid> <password>`，以換行結尾），省略時連 esp-emu 的預設 AP。
 - RFID UID 以 `04` 開頭者為員工證，其餘為批次標籤。批次操作前須掃描該批標籤，入庫時將標籤與批號綁定。
 - 批次位置為 fridge、quarantine、carrier、receiver 或 discard；前兩者由冰箱節點擔保，carrier 由冷藏箱節點擔保。接收確認前，冷藏箱記錄須全部送達。
 - 記錄寫入 `log` 分割區，主機寫入 SQLite 後才以 application ACK 確認；鎖定序號與庫存存於 NVS。

@@ -188,9 +188,10 @@ void bus_relay(bool on)
     gpio_set_level(PIN_RELAY, on);
 }
 
+/* The buzzer module switches through a PNP transistor, so low sounds it. */
 void bus_buzzer(bool on)
 {
-    gpio_set_level(PIN_BUZZER, on);
+    gpio_set_level(PIN_BUZZER, !on);
 }
 
 static int hex(char c)

@@ -17,6 +17,8 @@ extern node_t self;
 /* Returns NODES for an unknown name. */
 node_t node_find(const char *name);
 extern char broker_uri[64];
+extern char wifi_ssid[33];
+extern char wifi_password[65];
 
 #define BODY_MAX 216
 #define UID_LEN 8

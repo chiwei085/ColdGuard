@@ -45,13 +45,19 @@ pub fn free_port() -> Result<u16> {
 fn broker(t: &Toolchain) -> Result<(KillOnDrop, u16)> {
     let program = t.which("mosquitto").ok_or("mosquitto not found")?;
     let port = free_port()?;
-    Ok((run_broker(t.command(&program), port)?, port))
+    let mut command = t.command(&program);
+    command.args(["-p", &port.to_string()]);
+    Ok((run_broker(command, port)?, port))
 }
 
+/// Start a broker already set to listen on port and wait for it.
 pub fn run_broker(mut command: Command, port: u16) -> Result<KillOnDrop> {
+    // Another broker on the port would pass the readiness check below.
+    if TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_ok() {
+        return Err(format!("port {port} is already in use by another broker"));
+    }
     let mut child = KillOnDrop(
         command
-            .args(["-p", &port.to_string()])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()

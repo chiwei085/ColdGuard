@@ -42,7 +42,9 @@ impl Lab {
     pub fn start(t: &Toolchain, port: Option<u16>, db: &Path) -> Result<Self> {
         let program = t.which("mosquitto").ok_or("mosquitto not found")?;
         let port = port.map_or_else(free_port, Ok)?;
-        let broker = run_broker(t.plain(program), port)?;
+        let mut command = t.plain(program);
+        command.args(["-p", &port.to_string()]);
+        let broker = run_broker(command, port)?;
         let hub = Hub::start(port, db)?;
         let mut lab = Self {
             boards: vec![],

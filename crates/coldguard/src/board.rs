@@ -91,8 +91,9 @@ impl Board {
         self.powered && self.driven[0] == Some(true)
     }
 
+    /// The buzzer module is active low.
     pub fn buzzer(&self) -> bool {
-        self.powered && self.driven[1] == Some(true)
+        self.powered && self.driven[1] == Some(false)
     }
 
     /// Apply the world to the pins, then let the chip run one quantum.

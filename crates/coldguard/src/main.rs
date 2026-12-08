@@ -4,6 +4,7 @@ mod board;
 mod cosim;
 mod devices;
 mod doctor;
+mod field;
 mod film;
 mod hub;
 mod lab;
@@ -68,6 +69,14 @@ enum Command {
         /// Render the last runs again. Captions come from the current files.
         #[arg(long)]
         reuse: bool,
+    },
+    /// Serve real units on the LAN and a dashboard for any browser.
+    Field {
+        /// Broker port written in each unit's cfg partition.
+        #[arg(long, default_value_t = 1883)]
+        mqtt: u16,
+        #[arg(long, default_value_t = 8080)]
+        http: u16,
     },
     /// Run a scenario in real time with the 3D viewer.
     Demo {
@@ -254,6 +263,7 @@ fn run() -> Result<bool, Box<dyn Error>> {
             let shots = screenshot.map(|path| (path, at));
             demo(&t, &scenario, headless, !no_firmware, shots, speed).map(|()| true)
         }
+        Command::Field { mqtt, http } => field::serve(&t, mqtt, http).map(|()| true),
         Command::Records { latest } => {
             hub::export(&records(&t), latest, &mut io::stdout().lock())?;
             Ok(true)

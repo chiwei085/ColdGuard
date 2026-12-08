@@ -290,7 +290,9 @@ void net_start(void)
     MUST(client = esp_mqtt_client_init(&config));
     ESP_ERROR_CHECK(esp_mqtt_client_register_event(client, MQTT_EVENT_ANY, on_mqtt, NULL));
 
-    wifi_config_t sta = {.sta = {.ssid = "myssid", .password = "mypassword"}};
+    wifi_config_t sta = {0};
+    strlcpy((char *)sta.sta.ssid, wifi_ssid, sizeof sta.sta.ssid);
+    strlcpy((char *)sta.sta.password, wifi_password, sizeof sta.sta.password);
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
