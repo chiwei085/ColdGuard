@@ -52,13 +52,13 @@ jobs:
       - name: Free disk for the 20 GiB doctor check
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost
       # Extracted IDF tools are about 4 GiB per distro and download quickly here, so they are not cached.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             .tools/esp-idf
             .tools/esp-emu
           key: tools-${{ hashFiles('toolchain.toml') }}
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: target
           key: target-${{ matrix.image }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
