@@ -80,6 +80,7 @@ impl Toolchain {
             "CARGO_HOME",
             "RUSTUP_HOME",
             "TERM",
+            "IDF_GITHUB_ASSETS",
             "http_proxy",
             "https_proxy",
             "no_proxy",
