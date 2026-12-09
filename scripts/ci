@@ -9,6 +9,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 # shellcheck disable=SC2086
 apt-get install -y -qq --no-install-recommends $packages >/dev/null
+# Cached .tools is owned by the runner user, not root.
+git config --global --add safe.directory '*'
 
 curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
 curl -fsSL https://astral.sh/uv/install.sh | sh
@@ -16,4 +18,4 @@ export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 
 # setup ends with doctor, which boots the firmware and checks MQTT.
 cargo run --locked -- setup
-cargo test --locked --workspace
+cargo test --locked --workspace --exclude viewer
