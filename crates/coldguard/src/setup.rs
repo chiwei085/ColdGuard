@@ -130,7 +130,13 @@ fn idf_tools(t: &Toolchain) -> Result {
     check(
         t.idf_tools_command()
             .args(["install", &targets, "required"]),
-    )
+    )?;
+    // Archives are only needed during extraction and take about 600 MiB.
+    let dist = t.idf_home().join("dist");
+    if dist.exists() {
+        fs::remove_dir_all(dist)?;
+    }
+    Ok(())
 }
 
 fn esp_emu(t: &Toolchain) -> Result {
