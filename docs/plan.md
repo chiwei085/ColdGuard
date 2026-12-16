@@ -1,170 +1,170 @@
-# 開發計畫
+# Development Plan
 
-報告日：2026-12-16。
+Report date: 2026-12-16. Status: reported.
 
-採一次實作到位的推進節奏：先奠定 sim-core、時間推進與虛擬裝置的模擬基底，再接入現成的 esp-emu，完成韌體閉環與三節點功能。完成即驗收，隨後進入展示打磨與報告準備。以下為開發目標，完成與否仍以驗收結果為準。
+The work was built in a single pass. First the simulation base: sim-core, time advancement and virtual devices. Then the existing esp-emu was attached to close the firmware loop and complete the three-node features. Each part was accepted when done, followed by demo polish and report preparation. The sections below state the development targets. Whether a target is met is decided by the acceptance results.
 
-## 1. 模擬基底與接入驗證
+## 1. Simulation base and integration check
 
-先完成可獨立 headless 執行的模擬環境：sim-core 管理熱、電、門與故障狀態，以固定步長推進，支援暫停、重設、場景輸入與狀態快照。以預設的 relay 輸入驗證冷卻、開門升溫與斷電停止冷卻；相同初始狀態與輸入重跑，結果一致。
+First build a simulation environment that runs headless on its own. sim-core manages heat, power, door and fault state, advances in fixed steps, and supports pause, reset, scenario input and state snapshots. Preset relay inputs verify cooling, warming with the door open, and cooling stopping on power loss. Rerunning from the same initial state with the same input gives the same result.
 
-接著完成虛擬裝置與 coordinator 的連接介面，將溫度、電量、RFID 與 relay 對應至 I²C、UART、GPIO。此階段以測試輸入驅動設備訊號，控制決策仍留給後續韌體，sim-core 專注於物理狀態演進。
+Next build the interface between the virtual devices and the coordinator, mapping temperature, battery, RFID and relay to I²C, UART and GPIO. At this stage test inputs drive the device signals. Control decisions are left to the firmware, and sim-core focuses on evolving physical state.
 
-基底就緒後，直接接入現成的 esp-emu，以最小 C 韌體讀取 I²C 溫度、控制 relay GPIO，再加入 MQTT。接入以 D2 主線驗收，項目見第 2 節。
+Once the base is ready, attach the existing esp-emu directly. A minimal C firmware reads I²C temperature and drives the relay GPIO, then MQTT is added. Integration is accepted through the D2 main line. See section 2 for the items.
 
-## 2. 驗收項目
+## 2. Acceptance items
 
-一句話記住：**B 看模擬基底與介面對得上、D 看韌體跑完主線且畫面說得清楚。** B 與 D2 headless 自動判定，合計 1 分鐘內結束；D1、D3 要人看畫面。
+In one sentence: **B checks that the simulation base and interfaces match, D checks that the firmware completes the main line and the screen explains it.** B and D2 are judged automatically and headless, together finishing within 1 minute. D1 and D3 need a person to watch the screen.
 
-| 跑法 | 涵蓋 |
+| How to run | Covers |
 |---|---|
-| `cargo test` | B1–B3 與主機端單元測試 |
+| `cargo test` | B1–B3 and host-side unit tests |
 | `cargo run -- accept` | D2 |
-| `cargo run -- demo scenarios/story.toml` | D1、D3 目視 |
+| `cargo run -- demo scenarios/story.toml` | D1, D3 visual check |
 
-### B：模擬基底與介面
+### B: Simulation base and interfaces
 
-| 編號 | 做什麼 | 通過看什麼 |
+| ID | What | Pass criteria |
 |---|---|---|
-| B1 | 物理模型跑冷卻、開門、斷電 | 溫度走向正確，劇本門檻在時限內可達 |
-| B2 | 重播、暫停、重設、故障注入 | 相同輸入得到相同狀態序列，錯誤劇本被拒絕 |
-| B3 | 虛擬裝置依第 3 節回應 | TMP117 暫存器、電量計、RFID 訊框、感測器失聯 NACK 格式正確 |
+| B1 | Physics model runs cooling, open door and power loss | Temperature moves in the right direction and scenario thresholds are reached in time |
+| B2 | Replay, pause, reset, fault injection | Same input gives the same state sequence, and invalid scenarios are rejected |
+| B3 | Virtual devices respond per section 3 | TMP117 registers, battery gauge, RFID frames and sensor-lost NACK have the correct format |
 
-### D：畫面與劇本
+### D: Screen and scenario
 
-| 編號 | 做什麼 | 通過看什麼 | 判定 |
+| ID | What | Pass criteria | Judged by |
 |---|---|---|---|
-| D1 | 開 `demo` 操作診所 | 第 4 節物件都在，位置、讀值、操作結果與狀態一致 | 目視 |
-| D2 | 三節點韌體跑主線劇本 | 單一批次的入庫、斷電、裝箱出發後失聯、抵達交接，全部 check 成立，輸出一行 `PASS`／`FAIL` 與實測值，失敗附最近事件 | 自動 |
-| D3 | 主線完整看一次 | 依下方清單 | 目視 |
+| D1 | Operate the clinic in `demo` | All objects in section 4 are present, and positions, readings and operation results match the state | Visual |
+| D2 | Three firmware nodes run the main scenario | Check-in of a single batch, outage, loss of contact after departure, and handover on arrival. All checks hold. Prints one `PASS` / `FAIL` line with measured values, plus recent events on failure | Automatic |
+| D3 | Watch the full main line once | Per the list below | Visual |
 
-劇本只有 `scenarios/story.toml` 一份，`demo`、D2 與展示片共用。字幕的 `video_speed` 與 `video_cut` 設定播放節奏：`demo` 照此快轉，上限 12.5×；展示片另把 `video_cut` 段剪掉。D2 與錄影一律以 12.5× 執行，涵蓋任何較慢的播放。快轉只改變播放速度，韌體仍逐毫秒執行，任一 check 不成立即不產生影片。主線以外的警報與拒絕在 `demo` 中手動操作，不另寫劇本或自動驗收。
+There is only one scenario, `scenarios/story.toml`, shared by `demo`, D2 and the demo film. The captions' `video_speed` and `video_cut` set the pacing. `demo` fast forwards accordingly, capped at 12.5×. The film also cuts out the `video_cut` segments. D2 and recording always run at 12.5×, which covers any slower playback. Fast forward changes only playback speed. The firmware still runs every millisecond, and if any check fails no video is produced. Alarms and refusals outside the main line are exercised by hand in `demo`, without extra scenarios or automatic acceptance.
 
-D3 目視清單，看主線時逐項打勾：
+D3 checklist, ticked item by item while watching the main line:
 
-1. 上方章節卡依序出現 1 / 4 到 4 / 4。
-2. 斷電後 HUD 顯示電池與安全時間，冷卻停止但讀值持續更新。
-3. 裝箱時同一批次從冰箱移到箱內，不會兩邊同時出現。
-4. 途中失聯時顯示最後已知值與待補傳筆數，不假裝持續更新。
-5. 抵達復線後顯示補傳進度，接收確認前領用被拒。
-6. 接收須先在終端填寫依據，空白時按鈕被拒。
-7. 重設後回到初始場景，沒有殘留標示或動畫。
+1. Chapter cards at the top appear in order from 1 / 4 to 4 / 4.
+2. After the outage the HUD shows battery and safe time. Cooling stops but readings keep updating.
+3. During loading the same batch moves from the fridge into the box and never appears in both.
+4. When contact is lost in transit, the last known value and pending upload count are shown, without pretending to keep updating.
+5. After arrival and reconnection, upload progress is shown, and checkout is refused before receipt is confirmed.
+6. Receipt requires entering a reason at the terminal first. The button is refused when it is blank.
+7. After reset the initial scene is restored with no leftover markers or animations.
 
-## 3. 設定與依據
+## 3. Settings and sources
 
-採用下列設定直接開發。冷鏈處置參考 CDC 指引，感測介面依元件資料表；沒有通用標準的控制、電量與通訊門檻，明列為本專案的工程預設並納入驗收。情境限定為需 2–8 °C 冷藏的疫苗。物理、取樣與業務門檻採模擬時間；心跳、離線與重送也以模擬時間判定。D2、錄影與展示的等待段限速約 12.5× 執行以縮短時間。
+Development proceeds directly with the settings below. Cold-chain handling follows CDC guidance, and sensor interfaces follow component datasheets. Control, battery and communication thresholds that have no common standard are listed as this project's engineering defaults and included in acceptance. The scope is limited to vaccines that require 2–8 °C refrigeration. Physics, sampling and business thresholds use simulated time, and so do heartbeat, offline and resend decisions. D2, recording and the demo cap waiting segments at about 12.5× to save time.
 
-### 冷鏈與控制
+### Cold chain and control
 
-| 項目 | 採用設定 | 依據 |
+| Item | Setting | Source |
 |---|---|---|
-| 安全範圍與目標 | 安全範圍 2–8 °C，控制目標 5 °C；使用帶熱慣性的 glycol 探頭溫度判定 | CDC 建議冷藏範圍與緩衝探頭；5 °C 為範圍中點 [5] |
-| 越界與批次鎖定 | 每 1 s 取樣；首次有效讀值 < 2 °C 或 > 8 °C 即警報，將當時位於該儲存單元的批次標為 Do Not Use，記錄起訖、極值與持續時間。回到安全範圍仍維持鎖定，須記錄人員與判定依據才能解鎖 | CDC 要求隔離越界疫苗並諮詢製造商或主管單位；未提供通用的安全越界時長。1 s 為專案取樣設定 [6] |
-| 凍結風險 | 有效讀值 ≤ 0 °C 立即高優先警報並停止冷卻；讀值無效或感測器失聯時另報感測故障，拒絕出庫 | 0 °C 為本專案的風險警報門檻，並非所有疫苗的實際凍結點 |
-| 冷卻遲滯 | ≥ 5.5 °C 開啟、≤ 4.5 °C 關閉，中間維持原狀；relay 初始關閉 | 圍繞 5 °C 的工程預設，以正常場景確認不頻繁切換且保持 2–8 °C |
-| 冷卻失效 | 市電正常、門關閉且冷卻持續開啟 300 s，探頭降溫不足 0.2 °C 時警報；條件中斷即重算觀察窗 | 工程預設；以正常冷卻與冷卻能力歸零兩個場景驗收，獨立於越界警報 |
-| 門未關 | 開門超過 60 s 警報 | 本專案的工程預設 |
+| Safe range and target | Safe range 2–8 °C, control target 5 °C. Decisions use the glycol probe temperature with thermal inertia | CDC recommended refrigeration range and buffered probe. 5 °C is the midpoint [5] |
+| Excursion and batch lock | Sample every 1 s. The first valid reading < 2 °C or > 8 °C raises an alarm, marks the batches in that storage unit Do Not Use, and records start and end, extremes and duration. The lock holds after returning to range, and unlocking requires recording the staff member and the reason | CDC requires quarantining excursion vaccines and consulting the manufacturer or health authority, and gives no general safe excursion duration. 1 s is the project sampling setting [6] |
+| Freeze risk | A valid reading ≤ 0 °C raises a high-priority alarm immediately and stops cooling. Invalid readings or a lost sensor raise a separate sensor fault and refuse checkout | 0 °C is this project's risk alarm threshold, not the actual freezing point of every vaccine |
+| Cooling hysteresis | On at ≥ 5.5 °C, off at ≤ 4.5 °C, unchanged in between. The relay starts off | Engineering default around 5 °C. A normal scenario confirms it does not switch too often and stays in 2–8 °C |
+| Cooling failure | Alarm when mains is on, the door is closed and cooling has run for 300 s but the probe has dropped less than 0.2 °C. The window restarts whenever a condition breaks | Engineering default. Accepted with a normal cooling scenario and a zero-capacity cooling scenario, independent of the excursion alarm |
+| Door left open | Alarm after the door is open more than 60 s | This project's engineering default |
 
-### 電力與轉運
+### Power and transport
 
-CDC 建議預先建立緊急移轉流程，依儲存設備表現與備援條件處理斷電 [1]。電量百分比無法單獨保證安全，以下以預估可用時間決策；時間裕量均為專案設定。
+CDC recommends setting up an emergency transfer procedure in advance and handling power loss according to storage equipment performance and backup conditions [1]. A battery percentage alone cannot guarantee safety, so decisions below use estimated usable time. All time margins are project settings.
 
-| 項目 | 採用設定 |
+| Item | Setting |
 |---|---|
-| 備援電力 | 冰箱斷市電後冷卻停止，電池僅供監控與通訊。電池模型以容量 Wh 與負載 W 計算剩餘時間；低電量 ≤ 20% 警告、≤ 10% 升級緊急警報 |
-| 安全時間估計 | 韌體依最近 60 s 有效溫度估計升溫斜率，以抵達 8 °C 的時間與監控剩餘供電時間取較小值；斜率無法可靠估計時顯示未知並建議準備轉運。越界時安全時間為 0；不把模型預測當成批次放行依據 |
-| 轉運觸發 | 預估安全時間 ≤ 預計裝箱與轉運時間 + 15 min 即建議轉運；基準劇本設裝箱 5 min、路程 15 min，因此在剩餘 ≤ 35 min 時觸發 |
-| 出發條件 | 冷藏箱有效溫度連續 5 min 維持 2–8 °C；電量 ≥ 20%，且監控供電與箱體保冷預估均可涵蓋裝箱、路程與 15 min 裕量；接收端已確認可收貨。任一條件未知或不符即拒絕出發 |
-| 箱體保冷 | 基準冷藏箱採被動保冷，電池供監控；可用保冷時間取自該箱型正常／高環溫場景的驗證結果。出發前依目前箱溫與環溫選用較保守結果，溫度全程監控 |
-| 交接 | 出發與到達記錄批次、人員、時間、溫度及箱號；到達後先檢查完整溫度與交接記錄，待確認前拒絕出庫 |
+| Backup power | After the fridge loses mains, cooling stops and the battery powers only monitoring and communication. The battery model computes remaining time from capacity in Wh and load in W. Low battery warns at ≤ 20% and escalates to an urgent alarm at ≤ 10% |
+| Safe time estimate | The firmware estimates the warming slope from the last 60 s of valid temperatures and takes the smaller of the time to reach 8 °C and the remaining monitoring power time. When the slope cannot be estimated reliably it shows unknown and advises preparing transport. Safe time is 0 during an excursion. Model predictions are never used to release a batch |
+| Transport trigger | Advise transport when estimated safe time ≤ expected loading and transport time + 15 min. The baseline scenario uses 5 min loading and 15 min travel, so it triggers at ≤ 35 min remaining |
+| Departure conditions | Carrier valid temperature stays in 2–8 °C for 5 continuous minutes. Battery ≥ 20%, and both monitoring power and box hold time cover loading, travel and a 15 min margin. The receiver has confirmed it can accept. Departure is refused if any condition is unknown or unmet |
+| Box hold time | The baseline carrier keeps cold passively, with the battery powering monitoring. Usable hold time comes from validated results of that box type in normal and high ambient scenarios. Before departure the more conservative result is chosen from the current box and ambient temperatures, and temperature is monitored throughout |
+| Handover | Departure and arrival record batch, staff, time, temperature and box ID. After arrival the full temperature and handover records are checked first, and checkout is refused until confirmed |
 
-### 裝置、通訊與記錄
+### Devices, communication and records
 
-| 項目 | 採用設定與依據 |
+| Item | Setting and source |
 |---|---|
-| ESP32-S3 腳位 | 各節點採相同對照：I²C SDA=GPIO8、SCL=GPIO9；relay=GPIO4（高電位啟動）、門磁=GPIO5（上拉，低電位為關門）、市電存在=GPIO6（高有效）、蜂鳴器=GPIO7（高有效）；RFID UART1 TX=GPIO17、RX=GPIO18。依 ESP32-S3 GPIO matrix 選腳，避開啟動、flash／PSRAM 與 USB 腳；未使用的裝置不接入 [2] |
-| 溫度介面 | 採 TMP117 暫存器介面，I²C 100 kHz、7-bit 位址 0x48；溫度暫存器 0x00，16-bit 二補數、MSB first，每 LSB 為 0.0078125 °C；就緒前讀值不作有效溫度。實作所需的設定與狀態暫存器行為依資料表 [3] |
-| 時鐘 | 各節點接 DS1672 相容的 I²C 時鐘 0x68，獨立電池供電；暫存器 0x00–0x03 為 32-bit 秒計數，LSB first。韌體開機時等下一次跳秒對齊，之後以此時間標記所有記錄與 envelope 的 `sim_time_ms`，斷電與重開機不歸零。模擬中計數即世界時間的秒數 |
-| 電量介面 | 專案虛擬 I²C 裝置 0x36，暫存器 0x00 回傳 uint16 電量（0–10000，單位 0.01%）、0x02 回傳 uint16 電池電壓（mV），皆 MSB first；這是自訂介面，不宣稱相容特定電量計 |
-| RFID 訊框 | 沿用架構的簡化 UART 讀取器，9600 baud、8N1；每框為 STX 0x02、8 個 ASCII hex UID 字元、2 個 ASCII hex XOR 校驗字元、ETX 0x03。校驗值為 UID 解碼後 4 bytes 的 XOR；錯誤框丟棄並記錄。此為專案格式 |
-| MQTT topic | `coldguard/v1/{node_id}/{telemetry,heartbeat,event,command,ack}`；node_id 固定為 fridge、carrier、inventory。遙測每 1 s、心跳每 5 s；失去 3 次心跳標離線。事件／命令／ACK 採 QoS 1，命令不 retained；QoS 1 可能重複，接收端須去重 [4] |
-| MQTT payload | JSON envelope 含 `version`、`node_id`、`boot_id`、`seq`、`sim_time_ms`（節點時鐘時間）、`type`、`body`、`checksum`。body 為緊湊 JSON 的 UTF-8 字串，checksum 採該字串 bytes 的 CRC-32/ISO-HDLC；數值附固定單位，body 另含批次／人員等事件欄位。用 `(node_id, boot_id, seq)` 去重 |
-| 事件確認與補傳 | 先寫節點持久記錄再發布；接收端持久寫入後才回 application ACK，引用來源 boot_id 與 seq。未收到 ACK 每 5 s 重送，離線保留，復線依序補傳；重複事件只 ACK、不重複執行。MQTT PUBACK 不代替應用層完成確認 [4] |
-| 持久化與容量 | 節點採 flash 追加記錄，至少 4096 筆、每筆上限 256 bytes，預留 1 MiB 資料空間及額外 metadata 空間；每 60 s 保存含 min/max 的摘要，異常與交接立即保存，另保留最近 60 s 的 1 Hz RAM 樣本，越界時寫成關鍵記錄上傳。主機用 SQLite 儲存節點實際上報資料，保留至少 3 年並可匯出；3 年參考 CDC [5]，不代表保存每秒完整歷史 |
-| 容量耗盡 | 已由主機持久保存並 ACK 的記錄可回收，未 ACK 的關鍵事件不得覆寫；預留 1024 筆供關鍵事件，容量不足先停一般摘要並警報，關鍵區耗盡時拒絕出庫及新轉運。主機資料庫預留 2 GiB 起始空間，隨資料量擴充；不宣稱固定空間可涵蓋任意事件量 |
-| 工作切分 | 依模擬核心／虛擬裝置與協調／韌體與通訊／場景與驗收切分工作，以本節介面銜接；實際人員指派由組內安排，不作為技術設定的前置條件 |
+| ESP32-S3 pins | All nodes use the same map: I²C SDA=GPIO8, SCL=GPIO9. Relay=GPIO4 (active high), door switch=GPIO5 (pull-up, low means closed), mains present=GPIO6 (active high), buzzer=GPIO7 (active high). RFID UART1 TX=GPIO17, RX=GPIO18. Pins are chosen through the ESP32-S3 GPIO matrix, avoiding boot, flash/PSRAM and USB pins. Unused devices are not connected [2] |
+| Temperature interface | TMP117 register interface, I²C 100 kHz, 7-bit address 0x48. Temperature register 0x00, 16-bit two's complement, MSB first, 0.0078125 °C per LSB. Readings before data ready are not valid temperatures. Configuration and status register behavior follows the datasheet [3] |
+| Clock | Each node has a DS1672-compatible I²C clock at 0x68 with its own battery. Registers 0x00–0x03 hold a 32-bit seconds counter, LSB first. At boot the firmware waits for the next second tick to align, then stamps all records and the envelope `sim_time_ms` with this time. It does not reset on power loss or reboot. In simulation the counter is world time in seconds |
+| Battery interface | Project virtual I²C device at 0x36. Register 0x00 returns uint16 charge (0–10000, in 0.01%), register 0x02 returns uint16 battery voltage (mV), both MSB first. This is a custom interface and does not claim compatibility with any specific fuel gauge |
+| RFID frame | The simplified UART reader from the architecture, 9600 baud, 8N1. Each frame is STX 0x02, 8 ASCII hex UID characters, 2 ASCII hex XOR checksum characters, ETX 0x03. The checksum is the XOR of the 4 decoded UID bytes. Bad frames are dropped and logged. This is a project format |
+| MQTT topics | `coldguard/v1/{node_id}/{telemetry,heartbeat,event,command,ack}`. node_id is one of fridge, carrier, inventory. Telemetry every 1 s, heartbeat every 5 s, offline after 3 missed heartbeats. Events, commands and ACKs use QoS 1, and commands are not retained. QoS 1 may duplicate, so receivers must deduplicate [4] |
+| MQTT payload | JSON envelope with `version`, `node_id`, `boot_id`, `seq`, `sim_time_ms` (node clock time), `type`, `body`, `checksum`. body is a UTF-8 string of compact JSON, and checksum is the CRC-32/ISO-HDLC of that string's bytes. Values carry fixed units, and body also holds event fields such as batch and staff. Deduplicate by `(node_id, boot_id, seq)` |
+| Event confirmation and upload | Write the node's persistent record first, then publish. The receiver sends an application ACK only after persisting, quoting the source boot_id and seq. Without an ACK, resend every 5 s. Keep records while offline and upload them in order on reconnect. Duplicate events are ACKed only, never executed twice. MQTT PUBACK does not replace application-level confirmation [4] |
+| Persistence and capacity | Nodes use an append-only flash log of at least 4096 records, up to 256 bytes each, reserving 1 MiB of data space plus extra metadata space. A summary with min/max is saved every 60 s, and anomalies and handovers are saved immediately. The last 60 s of 1 Hz samples are kept in RAM and written as a critical record for upload on an excursion. The host stores what nodes actually report in SQLite, keeps it for at least 3 years and can export it. 3 years follows CDC [5] and does not mean keeping the full per-second history |
+| Capacity exhaustion | Records the host has persisted and ACKed can be reclaimed. Unacknowledged critical events must never be overwritten. 1024 records are reserved for critical events. When space runs low, ordinary summaries stop first and an alarm is raised. When the critical area is exhausted, checkout and new transports are refused. The host database starts with 2 GiB reserved and grows with the data. No fixed space is claimed to cover any number of events |
+| Work split | Work is split into simulation core / virtual devices and coordination / firmware and communication / scenarios and acceptance, joined through the interfaces in this section. Actual assignments are arranged within the group and are not a prerequisite for the technical settings |
 
-### 參考來源
+### References
 
-查閱日期：2026-11-25。
+Accessed 2026-11-25.
 
-1. [CDC — Vaccine Storage and Handling Toolkit（July 2026），儲存、越界與緊急處置](https://www.cdc.gov/vaccines/hcp/downloads/storage-handling-toolkit.pdf)
+1. [CDC — Vaccine Storage and Handling Toolkit (July 2026), storage, excursions and emergency handling](https://www.cdc.gov/vaccines/hcp/downloads/storage-handling-toolkit.pdf)
 2. [Espressif — ESP32-S3 GPIO & RTC GPIO](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/gpio.html)
-3. [Texas Instruments — TMP117 datasheet，§7.5–7.6](https://www.ti.com/lit/ds/symlink/tmp117.pdf)
-4. [OASIS — MQTT 3.1.1，§4.3 QoS 與確認範圍](https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html)
-5. [CDC — Pink Book Chapter 5，溫度監控與記錄保存](https://www.cdc.gov/pinkbook/hcp/table-of-contents/chapter-5-vaccine-storage-and-handling.html)
-6. [CDC — Handling a Temperature Excursion，立即隔離與後續判定](https://www.cdc.gov/vaccines/hcp/admin/storage/downloads/temperature-excursion-508.pdf)
+3. [Texas Instruments — TMP117 datasheet, §7.5–7.6](https://www.ti.com/lit/ds/symlink/tmp117.pdf)
+4. [OASIS — MQTT 3.1.1, §4.3 QoS and acknowledgement scope](https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html)
+5. [CDC — Pink Book Chapter 5, temperature monitoring and record keeping](https://www.cdc.gov/pinkbook/hcp/table-of-contents/chapter-5-vaccine-storage-and-handling.html)
+6. [CDC — Handling a Temperature Excursion, immediate quarantine and follow-up decisions](https://www.cdc.gov/vaccines/hcp/admin/storage/downloads/temperature-excursion-508.pdf)
 
-## 4. 故事與場景設計
+## 4. Story and scene design
 
-場景呈現一間小型診所的人員如何保存、領用及保護疫苗。觀眾應能從設備、藥盒位置、標示與操作回饋理解目前發生什麼事，以及人員為何採取下一個動作。以下均為建置目標，完成與否由 D1–D3 驗收，不代表目前已實作。
+The scene shows how staff at a small clinic store, dispense and protect vaccines. Viewers should understand what is happening, and why staff take the next action, from the equipment, box positions, markers and operation feedback. Everything below is a build target, and completion is judged by D1–D3 acceptance.
 
-### 空間與必要元素
+### Space and required elements
 
-診所包含冷藏儲存區、庫存操作區、裝箱區與通往接收端的轉運動線。冰箱門打開後不遮住讀卡機或裝箱區，冷藏箱開蓋後能看見冰袋、探頭與批次。接收端以獨立地點標示與交接區呈現，沿用三節點架構，不另增加韌體節點或顯示未接入設備的即時讀值。
+The clinic has a refrigerated storage area, an inventory work area, a loading area and a transport route to the receiver. The open fridge door does not block the card reader or loading area. With the carrier lid open, the ice packs, probe and batches are visible. The receiver is shown as a separate location sign and handover area. It reuses the three-node architecture, with no extra firmware node and no live readings from unconnected devices.
 
-| 區域／物件 | 必要元素與用途 |
+| Area / object | Required elements and purpose |
 |---|---|
-| 疫苗冰箱 | 可開關的門、門磁、層架、疫苗批次、glycol 緩衝探頭與線路。設備正面標示 2–8 °C 保存範圍，顯示數字溫度、冷卻、市電／電池、網路與警報狀態 |
-| 疫苗批次 | 每批有獨立物件、可讀批號與 RFID 標籤，批號和庫存終端一致。可用一個藥盒或托盤代表一批，不以大量無識別的裝飾盒代替實際庫存 |
-| 冷藏隔離位置 | 冰箱內有標示的隔離籃或層位。受影響批次先在原位置加上 Do Not Use 標示，人員移至隔離位置後仍留在冷藏環境；回溫不自動移除標示 |
-| 庫存終端 | 螢幕、RFID 讀取區與可辨識的員工證。區分人員識別和批次掃描，顯示批號、位置、狀態、操作結果及人員。複核時能查看越界紀錄並填寫判定依據 |
-| 備援供電 | 可辨識的監控電池模組或電池艙、電源線與供電標示。清楚區分冷卻用市電和監控用電池，斷電時能看出冷卻停止而感測、記錄與警報持續 |
-| 冷藏箱與裝箱區 | 可開關的箱蓋、冰袋、溫度探頭、電池／記錄器、可讀箱號及批次放置位置。顯示箱溫、電量、出發條件與在途狀態，裝箱前不預放與庫存無關的疫苗 |
-| 出發與接收區 | 明確的離場方向、接收地點、交接位置及可用的 RFID 掃描位置。呈現出發與到達逐批掃描、人員確認及等待接收，能辨識哪批仍在箱內 |
+| Vaccine fridge | Opening door, door switch, shelves, vaccine batches, glycol buffer probe and wiring. The front shows the 2–8 °C storage range, a numeric temperature, and cooling, mains/battery, network and alarm status |
+| Vaccine batch | Each batch is its own object with a readable batch number and RFID tag that match the inventory terminal. One box or tray may represent a batch. Rows of unidentified decorative boxes do not stand in for real stock |
+| Refrigerated quarantine | A marked quarantine basket or shelf inside the fridge. Affected batches first get a Do Not Use marker in place, and stay refrigerated after staff move them to quarantine. Returning to range does not remove the marker automatically |
+| Inventory terminal | Screen, RFID read area and a recognizable staff badge. Staff identification is distinct from batch scanning. Shows batch number, location, status, operation result and staff. Review can open excursion records and enter a reason |
+| Backup power | A recognizable monitoring battery module or bay, power cord and supply indicator. Mains for cooling is clearly distinct from battery for monitoring. On power loss it is visible that cooling stops while sensing, logging and alarms continue |
+| Carrier and loading area | Opening lid, ice packs, temperature probe, battery/logger, readable box ID and batch slots. Shows box temperature, battery, departure conditions and in-transit status. No vaccines unrelated to stock are preloaded before loading |
+| Departure and receiving area | Clear exit direction, receiving location, handover spot and usable RFID scan point. Shows per-batch scanning at departure and arrival, staff confirmation and waiting for receipt, so it is clear which batches are still in the box |
 
-### 故事主線與可見結果
+### Main story and visible results
 
-主線在疫苗仍可安全轉運時完成裝箱。越界隔離另作分支，避免為了展示搬運而先放行已鎖定的批次。門、溫度、電量與時間門檻沿用第 3 節。
+The main line finishes loading while the vaccines can still be transported safely. Excursion and quarantine are a separate branch, so a locked batch is never released just to show transport. Door, temperature, battery and time thresholds follow section 3.
 
-| 階段 | 人員／環境事件 | 場景應呈現的結果 |
+| Stage | Staff / environment event | Visible result in the scene |
 |---|---|---|
-| 正常營運 | 人員識別後逐批掃描入庫，並領用其中一批 | 對應批次進入冰箱或離開庫存，終端與實體位置一致，顯示時間與人員 |
-| 門未關 | 取放疫苗後門持續開啟超過 60 s，再由人員關門 | 門角度對應實際開關狀態，設備發出可辨識的門警報，關門後反映警報解除。此段參數須能在未造成越界前展示門警報 |
-| 市電中斷 | 冰箱失去市電 | 冷卻與非必要照明停止，監控由電池維持，顯示電量、安全時間或未知，以及保持關門提示 |
-| 準備轉運 | 系統建議轉運，人員確認接收端並檢查冷藏箱 | 顯示箱溫、電量、穩定時間與可用時間是否合格。缺少條件時明列拒絕原因，不顯示已出發 |
-| 裝箱與出發 | 人員逐批掃描，將可轉運批次放入合格冷藏箱，關蓋後確認出發 | 同一批次從冰箱移到箱內，更新位置與交接紀錄。整箱沿動線離開原位置，標示在途並持續顯示監控資料 |
-| 途中失聯 | 轉運期間中斷網路，並嘗試領用無法確認的批次 | 顯示失聯與最後更新時間，遠端讀值不再假裝持續更新。箱端仍呈現本地監控與記錄，終端明確拒絕無法確認的領用 |
-| 抵達與復線 | 冷藏箱到達接收區，恢復連線，逐批掃描交接 | 箱體出現在接收位置，顯示待確認批次、出發／抵達人員與時間、離櫃時長及溫度紀錄。補傳有進度或完成回饋，接收確認前維持禁止領用 |
+| Normal operation | Staff identify themselves, scan batches in one by one, and dispense one of them | The batch enters the fridge or leaves stock. Terminal and physical position match, with time and staff shown |
+| Door left open | After taking or placing vaccines the door stays open more than 60 s, then staff close it | Door angle matches the actual state, the device raises a recognizable door alarm, and closing the door clears it. Parameters must allow showing the door alarm before any excursion |
+| Mains outage | The fridge loses mains | Cooling and non-essential lighting stop, monitoring runs on battery, and battery, safe time or unknown, and a keep-door-closed hint are shown |
+| Prepare transport | The system advises transport, staff confirm the receiver and check the carrier | Shows whether box temperature, battery, stable time and usable time qualify. Missing conditions list refusal reasons, and departure is not shown |
+| Loading and departure | Staff scan batches one by one, place transportable batches in a qualified carrier, close the lid and confirm departure | The batch moves from the fridge into the box, and location and handover records update. The whole box leaves along the route, marked in transit, with monitoring data still shown |
+| Lost contact in transit | The network drops during transport, and someone tries to dispense a batch that cannot be verified | Lost contact and last update time are shown, and remote readings do not pretend to update. The box still shows local monitoring and logging, and the terminal clearly refuses the unverifiable checkout |
+| Arrival and reconnection | The carrier reaches the receiving area, reconnects, and batches are scanned for handover | The box appears at the receiving spot, showing pending batches, departure/arrival staff and times, time out of storage and temperature records. Upload shows progress or completion, and checkout stays refused until receipt is confirmed |
 
-另有三組可獨立重播的分支：
+Three more branches can be replayed independently:
 
-| 分支 | 場景應呈現的結果 |
+| Branch | Visible result in the scene |
 |---|---|
-| 越界與複核 | 受影響批次出現 Do Not Use 標示並留在冷藏環境，領用被拒絕。溫度恢復後仍鎖定，查看紀錄並記錄人員與依據後才更新為放行或報廢。報廢不顯示成正常領用 |
-| 冷卻失效與凍結 | 分別呈現冷卻運轉但無有效降溫，以及凍結高優先警報與停止冷卻。警報有文字或圖示區別，不只共用一種紅燈 |
-| 出發條件不合格 | 分別展示箱溫不合格、電量不足及接收端未確認。操作後箱體留在原地，批次不進入在途狀態，畫面顯示對應原因 |
+| Excursion and review | Affected batches show a Do Not Use marker and stay refrigerated, and checkout is refused. They stay locked after temperature recovers, and are released or discarded only after the records are viewed and staff and reason are recorded. Discard is never shown as a normal checkout |
+| Cooling failure and freezing | Separately show cooling running without effective cooling, and a high-priority freeze alarm with cooling stopped. Alarms differ in text or icon, not just one shared red light |
+| Departure conditions unmet | Separately show box temperature out of range, low battery and receiver not confirmed. After the attempt the box stays in place, batches do not enter transit, and the screen shows the matching reason |
 
-### 模型與狀態連動
+### Models and state binding
 
-房間、櫃體及裝飾可為靜態模型。批次、門蓋、電源指示、警報標示及交接物件須能獨立控制：
+The room, cabinets and decorations may be static models. Batches, doors and lids, power indicators, alarm markers and handover objects must be controlled independently:
 
-- 每個批次以穩定識別對應庫存紀錄，提供儲存層位、隔離位置、箱內位置與交接位置。初始物件數量、批號及位置由初始庫存決定。
-- 冷藏箱有共同父節點，箱體、箱蓋、監控器與已裝載批次隨整箱移動，箱蓋仍能獨立開合。搬運時不得穿過冰箱、檯面或櫃體。
-- 物件命名與狀態綁定須可追蹤到設備或批次，不以匯出工具自動產生的流水號判定業務身分。
-- 位置、交接與鎖定結果以系統確認狀態為準。等待回覆時顯示處理中，拒絕時維持原狀，不先播放成功搬運或自動放行。
-- Bevy 只呈現快照與事件，不自行判定批次是否安全。搬運插值只改善視覺，不改變交接時間、庫存位置或韌體決策。
-- 遠端最後已知狀態與本地仍在運作的設備須有區別。失聯、無效讀值與關機分別標示，不以正常綠燈或舊讀值冒充目前狀態。
-- 暫停時門蓋、搬運及在途進度停止，重設時清除舊場景的批次標示、交接狀態與未完成動畫，還原一致的初始配置。
+- Each batch maps to an inventory record by a stable identifier and has a shelf slot, quarantine slot, in-box slot and handover slot. Initial object count, batch numbers and positions come from the initial stock.
+- The carrier has a common parent node, so the body, lid, monitor and loaded batches move with the whole box while the lid still opens on its own. During transport it must not pass through the fridge, counters or cabinets.
+- Object names and state bindings must trace back to a device or batch. Business identity is never taken from serial numbers generated by export tools.
+- Location, handover and lock results follow the state the system has confirmed. While waiting for a reply the screen shows processing. On refusal the state stays as it was, and successful moves or automatic release are never played in advance.
+- Bevy only presents snapshots and events and never decides on its own whether a batch is safe. Transport interpolation improves visuals only and does not change handover time, stock location or firmware decisions.
+- Remote last-known state is distinguished from local devices still running. Lost contact, invalid readings and power off are marked separately, never shown as a normal green light or stale reading passing for current state.
+- On pause, doors, lids, transport and transit progress stop. On reset, the previous scene's batch markers, handover state and unfinished animations are cleared and a consistent initial layout is restored.
 
-### 視角、操作與驗收條件
+### Views, operation and acceptance criteria
 
-| 驗收面向 | 通過條件 |
+| Aspect | Pass criteria |
 |---|---|
-| 預設構圖 | 在預設 1600 × 900 視窗可辨識冰箱、冷藏箱與終端，主要狀態不被介面遮擋。靠近或切換視角後能讀取批號、箱號及設備資訊 |
-| 操作辨識 | 門、箱蓋、讀卡機及終端在指向時有輪廓或提示，點擊後有回饋。讀卡結果區分人員與批次，不能只靠快捷鍵或口頭解說理解 |
-| 警報與供電 | 警報同時有文字／圖示及顏色，能區分門未關、越界、凍結、感測故障、斷電與失聯。電池百分比與供電來源可見，未知安全時間不顯示成零或安全 |
-| 批次一致性 | 同一批號不會同時存在冰箱與冷藏箱兩處，入庫、領用、隔離、裝箱及接收後的物件位置與紀錄一致，Do Not Use 不因關閉面板或回溫消失 |
-| 轉運可見性 | 從檢查、逐批裝箱、關蓋、出發、在途到接收都有對應畫面。拒絕出發不播放成功移動，接收前不顯示可領用 |
-| 記錄可核對 | 可查看關鍵事件的模擬時間、人員、批號與箱號，核對畫面和交接紀錄。復線補傳不造成藥盒重複出現或交接重複執行 |
-| 重播 | D2 主線具有明確初始狀態、輸入、預期結果及結束條件，重設後可重新執行。依第 3 節的門檻驗證，不以動畫完成代替業務驗收 |
+| Default framing | In the default 1600 × 900 window the fridge, carrier and terminal are recognizable, and key status is not covered by the UI. Moving closer or switching views makes batch numbers, box IDs and device information readable |
+| Operation cues | Doors, lid, card reader and terminal show an outline or hint on hover and give feedback on click. Card read results distinguish staff from batches, and understanding does not depend on shortcuts or verbal explanation |
+| Alarms and power | Alarms have text or an icon as well as color, distinguishing door open, excursion, freeze, sensor fault, power loss and lost contact. Battery percentage and power source are visible, and unknown safe time is never shown as zero or safe |
+| Batch consistency | The same batch number never exists in both the fridge and the carrier. Object positions and records match after check-in, checkout, quarantine, loading and receipt, and Do Not Use does not disappear when a panel closes or temperature recovers |
+| Transport visibility | Check, per-batch loading, lid closing, departure, transit and receipt each have a matching view. Refused departure never plays a successful move, and nothing is shown as usable before receipt |
+| Auditable records | Simulated time, staff, batch number and box ID of key events can be viewed and checked against the screen and handover records. Upload after reconnection never duplicates boxes or repeats a handover |
+| Replay | The D2 main line has a defined initial state, inputs, expected results and end condition, and can be rerun after reset. It is verified against the thresholds in section 3, and an animation finishing never replaces business acceptance |

@@ -1,98 +1,98 @@
-# 架構
+# Architecture
 
-## 1. 元件
+## 1. Components
 
 ```
-          Bevy（3D 呈現）
-             │ 指令／狀態快照
-          sim-core（熱、電、門、人員、故障）
+          Bevy (3D rendering)
+             │ commands / state snapshots
+          sim-core (heat, power, doors, staff, faults)
              │
-          coordinator + 虛擬裝置
+          coordinator + virtual devices
              │ cosim-tcp ×3
-          esp-emu ×3：冰箱／冷藏箱／庫存終端 ──MQTT── Mosquitto
+          esp-emu ×3: fridge / carrier / inventory ──MQTT── Mosquitto
 ```
 
-所有元件都在同一台 Linux 主機上執行。每個時間量子（quantum）的同步只涉及 `sim-core`、coordinator 與 esp-emu；Bevy 是獨立行程，只接收快照並送出指令，不參與時間同步。
+All components run on one Linux host. Synchronization in each time quantum involves only `sim-core`, the coordinator and esp-emu. Bevy is a separate process that only receives snapshots and sends commands. It takes no part in time synchronization.
 
-## 2. 責任邊界
+## 2. Responsibility boundaries
 
-| 元件 | 負責 | 不負責 |
+| Component | Responsible for | Not responsible for |
 |---|---|---|
-| 韌體 | 控制、濾除雜訊、警報、批次鎖定、通訊、記錄 | 物理變化 |
-| 虛擬裝置 | 物理量與 I²C、UART、GPIO 訊號的轉換 | 控制決策 |
-| sim-core | 溫度、電力、門、人員、故障狀態的演進 | 控制決策、匯流排格式 |
-| coordinator | 發放模擬時間、連接 sim-core 與三個節點 | 物理與控制 |
-| Bevy | 顯示狀態、接收操作 | 保存或計算模擬狀態 |
+| Firmware | Control, noise filtering, alarms, batch locking, communication, logging | Physics |
+| Virtual devices | Converting physical quantities to and from I²C, UART and GPIO signals | Control decisions |
+| sim-core | Evolving temperature, power, door, staff and fault state | Control decisions, bus formats |
+| coordinator | Granting simulated time, connecting sim-core to the three nodes | Physics and control |
+| Bevy | Showing state, taking user input | Storing or computing simulation state |
 
-劇本（`scenarios/*.toml`）可包含輸入 `event`、字幕與視角 `caption`，以及針對韌體回報的期望 `check`；`check` 由 headless 驗收判定，不影響執行。離站搬運由 coordinator 在冷藏箱回報已出發後啟動，sim-core 推進箱體位置。
+A scenario (`scenarios/*.toml`) can contain input `event` entries, `caption` entries for subtitles and camera views, and `check` entries that state expectations on what the firmware reports. Checks are judged by headless acceptance and do not affect the run. Off-site transport starts in the coordinator once the carrier reports departure, and sim-core advances the box position.
 
-規則：
+Rules:
 
-1. sim-core 不依賴 Bevy，採固定步長，可 headless 執行。
-2. 故障只能改變物理狀態、線路或網路，不得改寫韌體變數。故障注入位於模擬器端，韌體不設後門。
-3. Glycol 探頭的熱慣性由 sim-core 以一階濾波計算；韌體不重複套用。
-4. 韌體與模擬器只共用腳位表、匯流排位址、暫存器表與訊框格式，不提供模擬器專用的韌體 API。因此介面不限制韌體語言；主韌體使用 C。
-5. RFID 使用簡化的 UART 或 I²C 讀取器模型，不模擬完整的 MFRC522。
+1. sim-core does not depend on Bevy. It uses a fixed step and runs headless.
+2. Faults may change only physical state, wiring or the network, never firmware variables. Fault injection lives on the simulator side, and the firmware has no back doors.
+3. sim-core computes the thermal inertia of the glycol probe with a first-order filter. The firmware does not apply it again.
+4. Firmware and simulator share only the pin map, bus addresses, register maps and frame formats. There is no simulator-specific firmware API, so the interface does not constrain the firmware language. The main firmware is written in C.
+5. RFID uses a simplified UART or I²C reader model instead of a full MFRC522.
 
-## 3. 時間同步
+## 3. Time synchronization
 
-依據 esp-emu 的 [esp_cosim.proto](https://github.com/espressif/esp-emulator/blob/main/proto/esp_cosim.proto)。
+Based on esp-emu's [esp_cosim.proto](https://github.com/espressif/esp-emulator/blob/main/proto/esp_cosim.proto).
 
-1. coordinator 對每個節點註冊 `TimeClaim`。未發放 `TimeGrant` 時，晶片停止。
-2. 每回合發放 1 ms，等三個節點都回報 `TimeWaiting`，再推進 sim-core。
-3. 暫停即停止發放時間。
-4. 每個節點只用一條連線持鐘並回應裝置，coordinator 在等待 `TimeWaiting` 時同步回覆匯流排請求，輸入與回覆因此有固定順序。
-5. esp-emu 在時鐘被接管前會自由執行，因此接管後先以 EN 斷電重啟，再開始計時；重啟後仍留有 1 ms 內的相位差。
-6. grant 是時間增量；晶片重置會讓模擬時間歸零，但剩餘 grant 與世界時間延續，因此以 sim-core 的時間為準。
+1. The coordinator registers a `TimeClaim` for each node. Without a `TimeGrant`, the chip halts.
+2. Each round grants 1 ms and waits for all three nodes to report `TimeWaiting` before advancing sim-core.
+3. Pausing means no more grants.
+4. Each node uses a single connection to hold the clock and answer devices. The coordinator answers bus requests synchronously while waiting for `TimeWaiting`, so inputs and replies have a fixed order.
+5. esp-emu runs freely until its clock is taken over, so after takeover the coordinator power-cycles the chip through EN before timing starts. A phase offset under 1 ms remains after the restart.
+6. A grant is a time increment. A chip reset sets its simulated time back to zero, but remaining grants and world time carry on, so sim-core time is authoritative.
 
-限制與對策：
+Limits and mitigations:
 
-| 限制 | 對策 |
+| Limit | Mitigation |
 |---|---|
-| [#71](https://github.com/espressif/esp-emulator/issues/71)：持鐘連線收到所有 GPIO 廣播，大 quantum 可能 deadlock | quantum 用 1 ms；單一連線持續讀取 socket，不在等待時停止讀取 |
-| I²C/SPI 讀取超過 5 秒（真實時間）未回覆，esp-emu 會中止 | 虛擬裝置必須回覆每個讀取請求；模擬故障時回 NACK，不可不回覆 |
-| 網路封包依真實時間到達 | 有網路的場景不保證可重現，以容許範圍驗證 |
-| 快轉過多會使 MQTT 逾時失真 | 網路場景限速約 12.5×：D2、錄影與展示的快轉段；展示另用加速的熱參數；離線場景不限速 |
+| [#71](https://github.com/espressif/esp-emulator/issues/71): the clock-holding connection receives every GPIO broadcast, and a large quantum can deadlock | Use a 1 ms quantum. A single connection keeps reading the socket and never stops reading while waiting |
+| esp-emu aborts if an I²C/SPI read goes unanswered for more than 5 seconds of real time | Virtual devices must answer every read. Simulated faults reply with NACK instead of staying silent |
+| Network packets arrive in real time | Scenarios with networking are not guaranteed to be reproducible and are verified within tolerances |
+| Too much fast forward distorts MQTT timeouts | Network scenarios are capped at about 12.5×: D2, recording and fast-forward segments of the demo. The demo also uses accelerated thermal parameters. Offline scenarios are not capped |
 
-可重現性：
+Reproducibility:
 
-- 單節點、不接網路：以相同輸入重跑，事件順序與內容一致，時間差在 1 ms 內。
-- 三節點加 MQTT：以時間容許範圍驗證。
+- Single node without networking: rerunning with the same input gives the same event order and content, with timing within 1 ms.
+- Three nodes with MQTT: verified within time tolerances.
 
-## 4. 韌體規則
+## 4. Firmware rules
 
-- 各節點的感測、控制、警報、記錄與通訊分為獨立 task；警報優先權最高，不等待網路。
-- 使用 queue、mutex、event group、software timer 與 watchdog。
-- 網路中斷時，本地警報與記錄持續運作。
+- Sensing, control, alarms, logging and communication on each node run as separate tasks. Alarms have the highest priority and never wait on the network.
+- Uses queues, mutexes, event groups, software timers and a watchdog.
+- When the network is down, local alarms and logging keep running.
 
-- 節點名稱與 broker 埠寫在 `cfg` 分割區，所有節點使用同一份韌體；埠為 0 時離線執行。實體節點另寫 broker 主機、Wi-Fi SSID 與密碼（`fridge 1883 10.42.0.1 <ssid> <password>`，以換行結尾），省略時連 esp-emu 的預設 AP。
-- RFID UID 以 `04` 開頭者為員工證，其餘為批次標籤。批次操作前須掃描該批標籤，入庫時將標籤與批號綁定。
-- 批次位置為 fridge、quarantine、carrier、receiver 或 discard；前兩者由冰箱節點擔保，carrier 由冷藏箱節點擔保。接收確認前，冷藏箱記錄須全部送達。
-- 記錄寫入 `log` 分割區，主機寫入 SQLite 後才以 application ACK 確認；鎖定序號與庫存存於 NVS。
+- The node name and broker port are stored in the `cfg` partition, and all nodes run the same firmware. Port 0 runs offline. Physical nodes also store the broker host, Wi-Fi SSID and password (`fridge 1883 10.42.0.1 <ssid> <password>`, newline terminated). Without them the node joins esp-emu's default AP.
+- RFID UIDs starting with `04` are staff badges, all others are batch tags. A batch operation requires scanning that batch's tag first, and check-in binds the tag to the batch number.
+- A batch location is fridge, quarantine, carrier, receiver or discard. The fridge node vouches for the first two and the carrier node for carrier. All carrier records must be delivered before receipt is confirmed.
+- Records are written to the `log` partition and confirmed with an application ACK only after the host writes them to SQLite. Lock sequence numbers and stock are stored in NVS.
 
-## 5. 固定參數
+## 5. Fixed parameters
 
-系統採用下列固定參數：
+The system uses these fixed parameters:
 
-| 項目 | 值 |
+| Item | Value |
 |---|---|
-| 取樣週期 | 1 s |
-| 安全溫度 | 2–8 °C |
-| 冷卻控制 | 約 5 °C，具遲滯 |
-| 凍結警報 | ≤ 0 °C，高優先 |
-| 門未關警報 | > 60 s |
-| 心跳 | 5 s；連續遺失 3 次標為離線 |
-| 訊息 | 含序號與 checksum；關鍵事件需 ACK，未收到則重送 |
+| Sampling period | 1 s |
+| Safe temperature | 2–8 °C |
+| Cooling control | About 5 °C, with hysteresis |
+| Freeze alarm | ≤ 0 °C, high priority |
+| Door-open alarm | > 60 s |
+| Heartbeat | 5 s. Marked offline after 3 consecutive misses |
+| Messages | Carry a sequence number and checksum. Critical events need an ACK and are resent without one |
 
-## 6. 物理模型
+## 6. Physical model
 
-sim-core 步長 1 ms，與 quantum 相同。初始 5 °C、環溫 25 °C，下列為工程預設，可由劇本覆寫：
+The sim-core step is 1 ms, the same as the quantum. Initial temperature is 5 °C and ambient is 25 °C. The values below are engineering defaults that a scenario can override:
 
-| 項目 | 冰箱 | 冷藏箱 |
+| Item | Fridge | Carrier |
 |---|---|---|
-| 熱容量 | 40 kJ/K | 10 kJ/K |
-| 熱漏（關門／開門） | 1.5／15 W/K | 0.1／2 W/K |
-| 冷卻功率 | 150 W | 0（被動） |
-| 探頭時間常數 | 60 s | 60 s |
+| Heat capacity | 40 kJ/K | 10 kJ/K |
+| Heat leak (closed / open) | 1.5 / 15 W/K | 0.1 / 2 W/K |
+| Cooling power | 150 W | 0 (passive) |
+| Probe time constant | 60 s | 60 s |
 
-空氣與內容物視為單一熱容：`C·dT/dt = 熱漏·(環溫 − T) − 冷卻功率`。轉運搬運時間 60 s、初始到貨 3 批。各節點電池 10 Wh、負載 1 W、充電 5 W；冷藏箱僅用電池。感測器故障只影響讀值，不改變溫度。
+Air and contents are treated as a single heat capacity: `C·dT/dt = leak·(ambient − T) − cooling power`. Transport takes 60 s, and 3 batches arrive initially. Each node has a 10 Wh battery, 1 W load and 5 W charging. The carrier runs on battery only. Sensor faults affect only readings, not temperature.
